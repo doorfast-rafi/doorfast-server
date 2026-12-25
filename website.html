@@ -240,7 +240,18 @@ function dfAcct(){if(DF_USER){dfModal(`<h2>👤 আমার অ্যাকা�
  <input id="acname" placeholder="নাম (নতুন অ্যাকাউন্টের জন্য)"><input id="acphone" inputmode="tel" placeholder="মোবাইল নম্বর (017...)">
  <input id="acpass" type="password" placeholder="পাসওয়ার্ড"><input id="acaddr" placeholder="ঠিকানা (নতুন অ্যাকাউন্টের জন্য, ঐচ্ছিক)">
  <button style="width:100%" onclick="dfLogin()">লগইন করুন</button>
- <button class="green" style="width:100%;margin-top:8px" onclick="dfRegister()">নতুন অ্যাকাউন্ট খুলুন</button><div id="dfmsg"></div>`)}
+ <button class="green" style="width:100%;margin-top:8px" onclick="dfRegister()">নতুন অ্যাকাউন্ট খুলুন</button>
+ <hr style="border:0;border-top:1px solid #f0e3e9;margin:18px 0">
+ <h3 style="margin:0 0 4px">📱 মোবাইল OTP দিয়ে লগইন</h3>
+ <div class="meta">পাসওয়ার্ড ছাড়াই মোবাইল নম্বরে কোড নিয়ে লগইন করুন। নতুন হলে উপরে নামটাও দিন — অ্যাকাউন্ট নিজে নিজে তৈরি হবে।</div>
+ <button class="green" id="otpSendBtn" style="width:100%;margin-top:10px" onclick="dfOtpSend()">📩 OTP কোড পাঠান</button>
+ <div id="otpBox" style="display:none">
+  <div id="otpDev"></div>
+  <div class="otpboxes" id="otpBoxes"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"></div>
+  <div class="meta" id="otpTimer" style="text-align:center"></div>
+  <button style="width:100%;margin-top:8px" onclick="dfOtpVerify()">✅ যাচাই করে লগইন করুন</button>
+  <button class="gray" id="otpResendBtn" style="width:100%;margin-top:8px" onclick="dfOtpSend()" disabled>আবার কোড পাঠান</button>
+ </div><div id="dfmsg"></div>`)}
 async function dfRegister(){try{const j=await api('/api/auth/register','POST',{name:$('acname').value,phone:$('acphone').value,password:$('acpass').value,address:$('acaddr').value});dfSaveUser(j);dfClose();alert('অ্যাকাউন্ট তৈরি হয়েছে 🎉 স্বাগতম '+DF_USER.name);render()}catch(e){$('dfmsg').innerHTML='<div class="notice err">❌ '+e.message+'</div>'}}
 async function dfLogin(){try{const j=await api('/api/auth/login','POST',{role:'customer',phone:$('acphone').value,password:$('acpass').value});dfSaveUser(j);dfClose();alert('স্বাগতম '+DF_USER.name+' 🎉');render()}catch(e){$('dfmsg').innerHTML='<div class="notice err">❌ '+e.message+'</div>'}}
 async function dfProfile(){try{const j=await api('/api/auth/profile','POST',{name:$('pfname').value,address:$('pfaddr').value},DF_CTOKEN);DF_USER=j.user;localStorage.setItem('df_cust_user',JSON.stringify(DF_USER));localStorage.setItem('df_name',DF_USER.name);localStorage.setItem('df_addr',DF_USER.address||'');dfAcctBtn();alert(j.message)}catch(e){alert('❌ '+e.message)}}
@@ -248,6 +259,35 @@ async function dfChangePw(){try{const j=await api('/api/auth/change-password','P
 function dfLogout(){DF_USER=null;DF_CTOKEN='';localStorage.removeItem('df_cust_user');localStorage.removeItem('df_cust_token');dfAcctBtn();dfClose();alert('লগআউট হয়েছে');render()}
 dfAcctBtn();
 setInterval(()=>{try{if(DF_USER){const n=$('cname'),p=$('cphone'),a=$('caddr');if(n&&!n.value)n.value=DF_USER.name||'';if(p&&!p.value)p.value=DF_USER.phone||'';if(a&&!a.value)a.value=DF_USER.address||''}}catch(e){}},700);
+</script>
+<style>.otpboxes{display:flex;gap:8px;justify-content:center;margin:12px 0}.otpboxes input{width:46px;height:56px;text-align:center;font-size:24px;font-weight:800;padding:0!important}.otpdev{background:#fff8e1;border:1.5px dashed #e6a817;border-radius:14px;padding:12px;text-align:center;font-size:15px;line-height:1.6}.otpdev b{font-size:26px;letter-spacing:6px;color:#b7791f}</style><script>
+/* DoorFast OTP login (customer) */
+let DF_OTP_T=null;
+function dfOtpCode(){return [...document.querySelectorAll('#otpBoxes input')].map(i=>i.value).join('')}
+document.addEventListener('input',e=>{if(e.target.parentElement&&e.target.parentElement.id==='otpBoxes'){e.target.value=e.target.value.replace(/[^0-9]/g,'');if(e.target.value&&e.target.nextElementSibling)e.target.nextElementSibling.focus()}});
+document.addEventListener('keydown',e=>{if(e.target.parentElement&&e.target.parentElement.id==='otpBoxes'&&e.key==='Backspace'&&!e.target.value&&e.target.previousElementSibling)e.target.previousElementSibling.focus()});
+function dfOtpMsg(m,err){$('dfmsg').innerHTML='<div class="notice '+(err?'err':'ok')+'">'+m+'</div>'}
+async function dfOtpSend(){const phone=$('acphone').value.trim();
+ if(!phone){dfOtpMsg('❌ আগে মোবাইল নম্বর দিন',1);return}
+ try{const j=await api('/api/otp/send','POST',{phone,role:'customer'});
+  $('otpBox').style.display='block';
+  $('otpDev').innerHTML=j.testMode?('<div class="otpdev">🧪 টেস্ট মোড: OTP কোডটি এখানেই দেখানো হচ্ছে<br><b>'+j.devCode+'</b><br><small>আসল SMS চালু হলে কোড মোবাইলে SMS-এ যাবে।</small></div>'):'<div class="notice ok">📱 আপনার মোবাইলে SMS-এ OTP কোড পাঠানো হয়েছে।</div>';
+  document.querySelectorAll('#otpBoxes input').forEach(i=>i.value='');
+  const first=document.querySelector('#otpBoxes input');if(first)first.focus();
+  dfOtpMsg('✅ '+(j.isNew?'নতুন নম্বর — নাম দিয়ে যাচাই করলেই অ্যাকাউন্ট তৈরি হবে।':'কোড পাঠানো হয়েছে। ৫ মিনিটের মধ্যে ব্যবহার করুন।'));
+  let left=j.resendIn||60,exp=j.expiresIn||300;clearInterval(DF_OTP_T);
+  const tick=()=>{const rb=$('otpResendBtn'),tm=$('otpTimer');if(!rb||!tm){clearInterval(DF_OTP_T);return}
+   tm.textContent=exp>0?('⏳ কোডের মেয়াদ বাকি '+Math.floor(exp/60)+':'+String(exp%60).padStart(2,'0')):'⏰ কোডের মেয়াদ শেষ — আবার কোড পাঠান';
+   rb.disabled=left>0;rb.textContent=left>0?('আবার কোড পাঠান ('+left+' সেকেন্ড)'):'আবার কোড পাঠান';
+   if(left>0)left--;if(exp>0)exp--;if(left<=0&&exp<=0)clearInterval(DF_OTP_T)};
+  tick();DF_OTP_T=setInterval(tick,1000);
+ }catch(e){dfOtpMsg('❌ '+e.message,1)}}
+async function dfOtpVerify(){const code=dfOtpCode();
+ if(code.length!==6){dfOtpMsg('❌ ৬ সংখ্যার OTP কোডটি দিন',1);return}
+ try{const j=await api('/api/otp/verify','POST',{phone:$('acphone').value,code,role:'customer',name:$('acname').value,address:$('acaddr').value});
+  if(j.needName){dfOtpMsg('👤 '+j.message);$('acname').focus();return}
+  clearInterval(DF_OTP_T);dfSaveUser(j);dfClose();alert(j.message||('স্বাগতম '+DF_USER.name+' 🎉'));render();
+ }catch(e){dfOtpMsg('❌ '+e.message,1)}}
 </script>
 <div id="dfauto">🔄 অটো রিফ্রেশ চালু</div><style>#dfauto{position:fixed;top:8px;right:8px;z-index:60;background:rgba(20,20,20,.72);color:#fff;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;pointer-events:none;font-family:system-ui,'Noto Sans Bengali',sans-serif}</style><script>window.dfMarkUpdated=function(){var e=document.getElementById('dfauto');if(e)e.textContent='🔄 অটো রিফ্রেশ চালু • শেষ আপডেট '+new Date().toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit',second:'2-digit'})};document.addEventListener('visibilitychange',function(){if(!document.hidden&&window.__dfResume)window.__dfResume()});window.addEventListener('focus',function(){if(window.__dfResume)window.__dfResume()});</script>
 <style>

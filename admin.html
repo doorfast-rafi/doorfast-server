@@ -58,6 +58,7 @@ nav button.on{color:var(--df)!important}
 <main>
 <div class="card" id="login"><h3>🔐 এডমিন লগইন</h3><input id="auser" placeholder="ইউজারনেম (admin)"><input id="apass" type="password" placeholder="পাসওয়ার্ড (ডিফল্ট 1234)"><button onclick="loginAcct()">লগইন করুন</button><div><small>অথবা PIN দিয়ে:</small></div><input id="pin" type="password" inputmode="numeric" placeholder="PIN (ডিফল্ট 1234)"><button class="gray" onclick="login()">PIN দিয়ে লগইন</button><div id="msg"></div></div>
 <div id="panel" style="display:none">
+<div class="card" id="otpcard"><h3>📱 OTP সিস্টেম</h3><div id="otpstatus"><small>লোড হচ্ছে…</small></div></div>
 <div class="card"><div class="grid" id="stats"></div><button class="gray" onclick="load()">🔄 রিফ্রেশ</button> <button class="gray" onclick="changePw()">🔑 পাসওয়ার্ড বদলান</button> <button class="gray" onclick="logout()">লগআউট</button><div id="customers"></div></div>
 
 <div class="card"><h3>📍 ডেলিভারি জোন</h3><small>শুধু সক্রিয় (active) জোনের ভেতরের কাস্টমার অর্ডার করতে পারবে। নিজের এলাকার জোন নিজে যোগ করুন। Google Maps-এ জায়গায় চাপ দিলে lat/lng দেখা যায়।</small>
@@ -99,6 +100,9 @@ async function load(){try{const _vals={};document.querySelectorAll('#panel input
   window.scrollTo(0,_sy);
   if(_fid&&document.getElementById(_fid)){const fe=document.getElementById(_fid);fe.focus();try{fe.setSelectionRange(fe.value.length,fe.value.length)}catch(e){}}}}catch(e){if(e.status===401){token='';localStorage.removeItem('df_admin_token')}$('login').style.display='block';$('panel').style.display='none';$('msg').textContent='❌ '+e.message}}
 function render(){const s=DATA.stats;
+ const os=document.getElementById('otpstatus');if(os){const o=DATA.otp||{};
+  os.innerHTML=o.testMode?'<div class="notice" style="background:#fff8e1;border:1.5px dashed #e6a817;border-radius:14px;padding:12px;line-height:1.7">🧪 <b>টেস্ট মোড চালু</b> — SMS provider যোগ করা হয়নি, তাই OTP কোড অ্যাপেই দেখানো হচ্ছে।<br>আসল SMS চালু করতে: SMS provider-এর অ্যাকাউন্ট খুলে Vercel-এ <b>SMS_API_URL</b> ও <b>SMS_API_KEY</b> (দরকার হলে SMS_SENDER_ID) env যোগ করে redeploy করুন। তখন কোড শুধু SMS-এ যাবে, অ্যাপে দেখাবে না। প্রতি SMS-এ provider অনুযায়ী খরচ হবে।</div>'
+  :'<div class="notice ok">✅ <b>SMS চালু আছে</b> — OTP কোড মোবাইলে SMS-এ পাঠানো হচ্ছে, অ্যাপে কোড দেখানো হয় না।</div>'}
  const cu=document.getElementById('customers');if(cu)cu.innerHTML='<h3>👤 কাস্টমার অ্যাকাউন্ট ('+((DATA.customers||[]).length)+')</h3>'+((DATA.customers||[]).map(c=>`<div class="row"><b>${c.name}</b> <span class="badge">${c.phone}</span><br><small>${c.address||''}</small></div>`).join('')||'<small>এখনো কাস্টমার অ্যাকাউন্ট নেই</small>');
  $('stats').innerHTML=[['আজকের অর্ডার',s.todayOrders],['চলমান অর্ডার',s.pending],['মোট অর্ডার',s.totalOrders],['মোট বিক্রি','৳'+s.sales]].map(x=>`<div class="stat"><b>${x[1]}</b>${x[0]}</div>`).join('');
  $('zones').innerHTML=DATA.zones.map(z=>`<div class="row"><b>${z.name}</b> <span class="badge">${z.active?'সক্রিয় ✅':'বন্ধ'}</span><br><small>Center: ${z.lat}, ${z.lng} • Radius: ${z.radiusKm} km</small><br>
