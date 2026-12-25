@@ -22,15 +22,17 @@ async function api(p,m='GET',b,token){let lastErr;
 function serverBox(){return `<div class="card"><b>⚙️ সার্ভার ঠিকানা</b><div class="meta">ঠিকানা বসানোই আছে।</div><input id="srv" value="${SERVER}"><button class="gray" onclick="saveServer()">সেভ করুন</button></div>`}
 function saveServer(){SERVER=$('srv').value.replace(/\/$/,'');localStorage.setItem('df_server',SERVER);alert('সার্ভার ঠিকানা সেভ হয়েছে ✅');location.reload()}
 
-let RESTS=[],ZONE=null,CART={},CUR=null,LOC=null,VIEW='home',CAT='সব';
+let RESTS=[],ZONE=null,CART={},CUR=null,VIEW='home',CAT='সব';
+let LOC=null,LOC_SEQ=0;try{LOC=JSON.parse(localStorage.getItem('df_loc')||'null')}catch(e){LOC=null}
+function setLoc(loc,announce=true){LOC_SEQ++;LOC=loc;try{localStorage.setItem('df_loc',JSON.stringify(LOC))}catch(e){}if(announce)checkZone(LOC_SEQ);else render()}
 const FALLBACK=[{id:'r1',name:'হাজী বিরিয়ানি হাউস',emoji:'🍛',cat:'বিরিয়ানি',rating:4.8,time:'25-35 মিনিট',fee:40,offer:'২০% ছাড়',open:true,menu:[{id:'x1',name:'কাচ্চি বিরিয়ানি',price:320,emoji:'🍛',available:true},{id:'x2',name:'মোরগ পোলাও',price:280,emoji:'🍗',available:true}]}];
 async function init(){$('app').innerHTML='<div class="card">⏳ লোড হচ্ছে… সার্ভার চালু হতে একটু সময় লাগতে পারে।</div>';
- try{const [z,r]=await Promise.all([api('/api/zones'),api('/api/restaurants')]);ZONE=z.zones;RESTS=r.restaurants;render()}
+ try{const [z,r]=await Promise.all([api('/api/zones'),api('/api/restaurants')]);ZONE=z.zones;RESTS=r.restaurants;const az=ZONE.find(x=>x.active);if(az&&(!LOC||LOC.source==='test')){LOC={lat:az.lat,lng:az.lng,zoneId:az.id,source:'test',label:az.name+' (টেস্ট মোড, জোনের ভেতরে)'};try{localStorage.setItem('df_loc',JSON.stringify(LOC))}catch(e){}}render()}
 catch(e){RESTS=FALLBACK;render('⚠️ সার্ভারে যুক্ত হওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন। <button class="gray" onclick="init()">🔄 আবার চেষ্টা</button>')}}
 function nav(v){VIEW=v;render()}
 function cartCount(){return Object.values(CART).reduce((a,b)=>a+b.qty,0)}
 function render(notice=''){let h=notice?`<div class="notice">${notice}</div>`:'';
- if(VIEW==='home'){h+=`<div class="notice ${LOC?'ok':''}">📍 ${LOC?('আপনার লোকেশন: '+LOC.label):'অর্ডারের আগে লোকেশন দিন — শুধু ডেলিভারি জোনের ভেতরে অর্ডার করা যাবে।'}<br><br>
+ if(VIEW==='home'){h+=`<div class="notice ${LOC?'ok':''}">📍 ${LOC?('অর্ডারের লোকেশন: '+LOC.label):'অর্ডারের আগে লোকেশন দিন — শুধু ডেলিভারি জোনের ভেতরে অর্ডার করা যাবে।'}${LOC?'<br><span class="meta">'+(LOC.source==='test'?'টেস্ট মোড চালু — অর্ডার এই জোনের লোকেশনেই যাবে, ফোনের আসল GPS যেখানেই থাকুক। আসল লোকেশনে অর্ডার করতে “আমার লোকেশন নিন” চাপুন।':LOC.source==='gps'?'আসল GPS লোকেশন বেছে নেওয়া হয়েছে — অর্ডার এই লোকেশনেই যাবে।':'টেস্ট: জোনের বাইরে বেছে নেওয়া হয়েছে — এই অবস্থায় অর্ডার হবে না।')+'</span>':''}<br><br>
  <button class="gray" onclick="gps()">📍 আমার লোকেশন নিন</button>
  <button class="gray" onclick="testLoc(true)">টেস্ট: জোনের ভেতরে</button>
  <button class="gray" onclick="testLoc(false)">টেস্ট: জোনের বাইরে</button></div>`;
@@ -46,7 +48,7 @@ function render(notice=''){let h=notice?`<div class="notice">${notice}</div>`:''
   h+=`<h2>🛒 কার্ট</h2>`+(items.length?items.map(i=>`<div class="card flex"><div style="flex:1"><b>${i.name}</b><div class="meta">৳${i.price} × ${i.qty}</div></div><b>৳${i.price*i.qty}</b></div>`).join(''):'<div class="card">কার্ট খালি</div>');
   if(items.length){const fee=CUR?CUR.fee:40;h+=`<div class="card">সাবটোটাল: ৳${sub}<br>ডেলিভারি ফি: ৳${fee}<br><b>সর্বমোট: ৳${sub+fee}</b> (ক্যাশ অন ডেলিভারি)</div>
   <div class="card"><h2>আপনার তথ্য</h2><input id="cname" placeholder="নাম" value="${localStorage.getItem('df_name')||''}"><input id="cphone" placeholder="মোবাইল নম্বর" value="${localStorage.getItem('df_phone')||''}"><textarea id="caddr" placeholder="ঠিকানা">${localStorage.getItem('df_addr')||''}</textarea>
-  <div class="notice ${LOC?'ok':'err'}">📍 ${LOC?LOC.label:'লোকেশন দেওয়া হয়নি — হোম থেকে লোকেশন দিন'}</div>
+  <div class="notice ${LOC?'ok':'err'}">📍 ${LOC?('অর্ডার এই লোকেশনে যাবে: '+LOC.label+(LOC.source==='test'?' — টেস্ট মোড, আসল GPS দিয়ে বদলাবে না':'')):'লোকেশন দেওয়া হয়নি — হোম থেকে লোকেশন দিন'}</div>
   <button id="orderbtn" style="width:100%" onclick="order()">অর্ডার করুন</button><div id="omsg"></div></div>`}
  }
  if(VIEW==='orders'){h+=`<h2>🧾 আমার অর্ডার</h2><div id="olist">লোড হচ্ছে…</div>`;setTimeout(loadOrders,50)}
@@ -60,12 +62,13 @@ function add(id,d){const m=CUR.menu.find(x=>x.id===id);const other=Object.values
  if(other&&d>0){if(!confirm('কার্টে অন্য রেস্টুরেন্টের খাবার আছে। কার্ট খালি করে এই রেস্টুরেন্ট থেকে নেবেন?'))return;CART={}}
  if(!CART[id])CART[id]={...m,qty:0,restaurantId:CUR.id};CART[id].qty=Math.min(20,CART[id].qty+d);if(CART[id].qty<=0)delete CART[id];render()}
 function gps(){if(!navigator.geolocation){alert('এই ফোনে লোকেশন পাওয়া যাচ্ছে না, টেস্ট লোকেশন ব্যবহার করুন');return}
- navigator.geolocation.getCurrentPosition(p=>{LOC={lat:p.coords.latitude,lng:p.coords.longitude,label:p.coords.latitude.toFixed(4)+', '+p.coords.longitude.toFixed(4)};checkZone()},()=>alert('লোকেশন অনুমতি পাওয়া যায়নি। টেস্ট লোকেশন ব্যবহার করুন।'),{timeout:8000})}
+ const seq=++LOC_SEQ;
+ navigator.geolocation.getCurrentPosition(p=>{if(seq!==LOC_SEQ)return;setLoc({lat:p.coords.latitude,lng:p.coords.longitude,source:'gps',label:'আসল GPS লোকেশন ('+p.coords.latitude.toFixed(4)+', '+p.coords.longitude.toFixed(4)+')'})},()=>{if(seq!==LOC_SEQ)return;alert('লোকেশন অনুমতি পাওয়া যায়নি। আগের বেছে নেওয়া লোকেশনই থাকবে।');render()},{timeout:8000})}
 function testLoc(inside){const z=ZONE&&ZONE.find(x=>x.active);if(!z){alert('আগে সার্ভারে যুক্ত হোন');return}
- LOC=inside?{lat:z.lat,lng:z.lng,label:z.name+' (টেস্ট, জোনের ভেতরে)'}:{lat:z.lat+1,lng:z.lng+1,label:'জোনের বাইরে (টেস্ট)'};checkZone()}
-async function checkZone(){try{const j=await api('/api/zone-check','POST',LOC);alert(j.message)}catch(e){alert('❌ '+e.message)}render()}
+ setLoc(inside?{lat:z.lat,lng:z.lng,zoneId:z.id,source:'test',label:z.name+' (টেস্ট মোড, জোনের ভেতরে)'}:{lat:z.lat+1,lng:z.lng+1,zoneId:z.id,source:'test-outside',label:'জোনের বাইরে (টেস্ট)'})}
+async function checkZone(seq){const snap={...LOC};try{const j=await api('/api/zone-check','POST',snap);if(seq&&seq!==LOC_SEQ)return;alert(j.message+(snap.source==='test'?'\nটেস্ট মোড: অর্ডার এই লোকেশনেই যাবে।':''))}catch(e){if(seq&&seq!==LOC_SEQ)return;alert('❌ '+e.message)}render()}
 async function order(){const btn=$('orderbtn');if(btn&&btn.disabled)return;try{if(!LOC)throw new Error('আগে হোম থেকে লোকেশন দিন');
- const customer={name:$('cname').value.trim(),phone:$('cphone').value.trim(),address:$('caddr').value.trim(),lat:LOC.lat,lng:LOC.lng};
+ const sel={...LOC};const customer={name:$('cname').value.trim(),phone:$('cphone').value.trim(),address:$('caddr').value.trim(),lat:sel.lat,lng:sel.lng,locationSource:sel.source||'gps',zoneId:sel.zoneId||null,locationLabel:sel.label};
  if(!customer.name)throw new Error('আপনার নাম দিন');
  if(!/^[+0-9][0-9 -]{9,14}$/.test(customer.phone))throw new Error('সঠিক মোবাইল নম্বর দিন');
  if(!customer.address)throw new Error('ঠিকানা দিন');
@@ -112,7 +115,7 @@ function toggleCustAuto(cb){CUST_AUTO=cb.checked;localStorage.setItem('df_cust_s
 function shareBox(o){if(!custActive(o))return '';
  const on=CUST_ORDER===o.id;
  return `<div class="notice ${on?'ok':''}" style="margin-top:10px"><b>📍 আমার লাইভ লোকেশন</b>
- <div class="meta" id="custshare-${escId(o.id)}">${on?(CUST_MSG||'🟢 লাইভ লোকেশন চালু আছে'):'রাইডার যাতে সহজে আপনাকে খুঁজে পায়, লাইভ লোকেশন দিন। ডেলিভারি শেষ হলে নিজে নিজে বন্ধ হয়ে যাবে।'}</div>
+ <div class="meta" id="custshare-${escId(o.id)}">${on?(CUST_MSG||'🟢 লাইভ লোকেশন চালু আছে'):'রাইডার যাতে সহজে আপনাকে খুঁজে পায়, লাইভ লোকেশন দিন। এতে অর্ডারের লোকেশন বদলাবে না। ডেলিভারি শেষ হলে নিজে নিজে বন্ধ হয়ে যাবে।'}</div>
  <button id="custbtn-${escId(o.id)}" class="${on?'gray':'green'}" onclick="${on?'stopCustShare(true)':`startCustShare('${o.id}')`}">${on?'⏹️ লাইভ লোকেশন বন্ধ করুন':'📍 আমার লাইভ লোকেশন দিন'}</button>
  <label class="meta" style="display:block;margin-top:8px"><input type="checkbox" style="width:auto" ${CUST_AUTO?'checked':''} onchange="toggleCustAuto(this)"> অর্ডারের পর নিজে নিজে লাইভ লোকেশন চালু হবে</label></div>`}
 
@@ -147,7 +150,7 @@ async function loadOrders(){const phone=localStorage.getItem('df_phone');const e
  if(sig===ORD_SIG&&el.querySelector('.card')){updateLiveMaps();
    if(CUST_ORDER&&!j.orders.some(o=>o.id===CUST_ORDER&&custActive(o)))stopCustShare(false);
    const act0=j.orders.find(o=>custActive(o));
-   if(CUST_AUTO&&act0&&!CUST_ORDER&&!CUST_SUPPRESS.has(act0.id))startCustShare(act0.id);
+   if(CUST_AUTO&&LOC&&LOC.source==='gps'&&act0&&!CUST_ORDER&&!CUST_SUPPRESS.has(act0.id))startCustShare(act0.id);
    return}
  ORD_SIG=sig;MAPS={};MARKERS={};
  el.innerHTML=j.orders.map(o=>{const active=custActive(o);
@@ -156,7 +159,7 @@ async function loadOrders(){const phone=localStorage.getItem('df_phone');const e
  j.orders.filter(o=>custActive(o)).forEach(o=>{MAPS[o.id]=null;fetchLive(o.id)});
  const act=j.orders.find(o=>custActive(o));
  if(CUST_ORDER&&!j.orders.some(o=>o.id===CUST_ORDER&&custActive(o)))stopCustShare(false);
- if(CUST_AUTO&&act&&!CUST_ORDER&&!CUST_SUPPRESS.has(act.id))startCustShare(act.id)}
+ if(CUST_AUTO&&LOC&&LOC.source==='gps'&&act&&!CUST_ORDER&&!CUST_SUPPRESS.has(act.id))startCustShare(act.id)}
  catch(e){el.innerHTML=`<div class="notice err">❌ ${e.message}</div>`}}
 init();setInterval(()=>{if(VIEW==='orders'&&!document.hidden)loadOrders()},10000);
 </script></body></html>

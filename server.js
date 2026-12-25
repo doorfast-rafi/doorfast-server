@@ -73,7 +73,9 @@ const handler=async(req,res)=>{
   if(p==='/'||p==='/admin'){const f=path.join(__dirname,p==='/admin'?'admin.html':'website.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(f))}
   if(p==='/api/health')return send(res,200,{ok:true,app:'DoorFast',time:new Date().toISOString()});
   if(p==='/api/zones')return send(res,200,{zones:data.zones});
-  if(p==='/api/zone-check'&&req.method==='POST'){const b=await body(req);const z=zoneCheck(b.lat,b.lng);return send(res,z.ok?200:403,{ok:z.ok,zone:z.zone||null,message:z.ok?('আপনি '+z.zone.name+' জোনের ভেতরে আছেন ✅'):z.msg})}
+  if(p==='/api/zone-check'&&req.method==='POST'){const b=await body(req);
+    if(b.source==='test'){const tz=data.zones.find(x=>x.active&&x.id===b.zoneId)||data.zones.find(x=>x.active);if(tz){b.lat=tz.lat;b.lng=tz.lng}}
+    const z=zoneCheck(b.lat,b.lng);return send(res,z.ok?200:403,{ok:z.ok,zone:z.zone||null,message:z.ok?('আপনি '+z.zone.name+' জোনের ভেতরে আছেন ✅'):z.msg})}
   if(p==='/api/restaurants')return send(res,200,{restaurants:data.restaurants.map(pubRest)});
   if(p==='/api/vendors')return send(res,200,{vendors:data.restaurants.map(r=>({id:r.id,name:r.name,open:r.open}))});
   if(p==='/api/riders')return send(res,200,{riders:data.riders.map(r=>({id:r.id,name:r.name,active:r.active}))});
@@ -84,6 +86,8 @@ const handler=async(req,res)=>{
     if(!sess)return send(res,401,{ok:false,message:'PIN ভুল হয়েছে'});
     const t=signToken(sess);const {pin,...pub}=sess;return send(res,200,{ok:true,token:t,...pub})}
   if(p==='/api/orders'&&req.method==='POST'){const b=await body(req);
+    // টেস্ট মোড: বেছে নেওয়া জোনের কেন্দ্রই অর্ডারের লোকেশন (আসল GPS যেখানেই থাকুক)
+    if(b.customer&&b.customer.locationSource==='test'){const tz=data.zones.find(x=>x.active&&x.id===b.customer.zoneId)||data.zones.find(x=>x.active);if(tz){b.customer.lat=tz.lat;b.customer.lng=tz.lng;b.customer.zoneId=tz.id}}
     const z=zoneCheck(b.customer&&b.customer.lat,b.customer&&b.customer.lng);
     if(!z.ok)return send(res,403,{ok:false,message:z.msg});
     const r=data.restaurants.find(x=>x.id===b.restaurantId);
