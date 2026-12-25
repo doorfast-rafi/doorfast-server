@@ -35,7 +35,7 @@ function pubOrder(o){return{...o,statusBn:STATUS_BN[o.status]||o.status}}
 function pubRest(r){const{pin,...x}=r;return x}
 
 const handler=async(req,res)=>{
- const u=new URL(req.url,'http://x'),p=u.pathname;
+ const orig=req.headers['x-vercel-original-url']||req.headers['x-matched-path']||req.url; const u=new URL(orig.startsWith('http')?orig:'http://x'+orig),p=u.pathname;
  if(req.method==='OPTIONS')return send(res,200,{ok:true});
  try{
   if(p==='/'||p==='/admin'){const f=path.join(__dirname,p==='/admin'?'admin.html':'website.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(f))}
@@ -121,7 +121,7 @@ const handler=async(req,res)=>{
       o.history.push({status:o.status,at:new Date().toISOString()});save();return send(res,200,{ok:true,order:pubOrder(o)})}
     if(p==='/api/admin/pin'&&req.method==='POST'){const b=await body(req);if(!b.pin||String(b.pin).length<4)return send(res,400,{ok:false,message:'কমপক্ষে ৪ সংখ্যার PIN দিন'});data.adminPin=String(b.pin);save();return send(res,200,{ok:true})}
   }
-  return send(res,404,{ok:false,message:'পাওয়া যায়নি'});
+  return send(res,404,{ok:false,message:'পাওয়া যায়নি',path:p,url:req.url,headers:Object.keys(req.headers)});
  }catch(e){console.error(e);return send(res,500,{ok:false,message:'সার্ভার সমস্যা: '+e.message})}
 };
 const server=http.createServer(handler);
