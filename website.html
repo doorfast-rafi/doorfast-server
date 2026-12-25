@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>DoorFast</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}body{font-family:system-ui,'Noto Sans Bengali',sans-serif;background:#f7f7f8;color:#222;padding-bottom:80px}
+<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet"><title>DoorFast</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}body{font-family:system-ui,'Noto Sans Bengali',sans-serif;background:#f7f7f8;color:#222;padding-bottom:80px}
 header{background:linear-gradient(135deg,#e21b5a,#ff4d6d);color:#fff;padding:16px;position:sticky;top:0;z-index:5}.logo{font-size:26px;font-weight:900}.tag{font-size:13px;opacity:.92}
 main{padding:14px}h2{font-size:17px;margin:14px 2px 10px}.card{background:#fff;border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 1px 6px rgba(0,0,0,.08)}
 .flex{display:flex;gap:12px;align-items:center}.thumb{width:70px;height:70px;border-radius:16px;background:#fff0f4;display:flex;align-items:center;justify-content:center;font-size:38px;flex:none}
@@ -8,8 +8,53 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radiu
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;box-shadow:0 -2px 10px rgba(0,0,0,.1);z-index:5}nav button{flex:1;background:none;color:#555;border-radius:0;padding:12px 4px;font-size:13px}nav button.on{color:#e21b5a}
 .qty{display:flex;align-items:center;gap:10px}.qty button{width:34px;height:34px;padding:0;border-radius:50%}.notice{background:#fff7e6;border:1px solid #ffd48a;padding:12px;border-radius:14px;margin-bottom:12px;font-size:14px}
 .ok{background:#e8f7ee;border-color:#9ad7ae}.err{background:#ffecec;border-color:#ffb3b3}.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}.cat{background:#fff;border-radius:20px;padding:8px 14px;white-space:nowrap;cursor:pointer;font-weight:600}.cat.on{background:#e21b5a;color:#fff}
-.steps{font-size:14px;line-height:2}.hide{display:none}.livemap{height:260px;border-radius:14px;margin:10px 0;z-index:0;background:#eef3ee}.maplink{display:inline-block;margin-top:6px;font-weight:700;color:#e21b5a}</style></head>
-<body><header><div class="logo">DoorFast 🛵</div><div class="tag">খাবার অর্ডার করুন, দরজায় পৌঁছে যাবে</div></header><main id="app"></main><nav><button data-v="home" onclick="nav('home')">🏠 হোম</button><button data-v="cart" onclick="nav('cart')">🛒 কার্ট<span id="cartbadge"></span></button><button data-v="orders" onclick="nav('orders')">🧾 অর্ডার</button><button data-v="settings" onclick="nav('settings')">⚙️ সেটিংস</button></nav><script>const $=id=>document.getElementById(id);
+.steps{font-size:14px;line-height:2}.hide{display:none}.livemap{height:260px;border-radius:14px;margin:10px 0;z-index:0;background:#eef3ee}.maplink{display:inline-block;margin-top:6px;font-weight:700;color:#e21b5a}
+/* ===== DoorFast Professional Design System v3 ===== */
+:root{--df:#d70f64;--df2:#ff4d6d;--ink:#1f1f23;--mut:#6b7280;--bg:#f6f6f8;--card:#fff;--line:#f0e3e9;--ok:#12805c;--warn:#b7791f;--bad:#c81e1e;--sh:0 2px 14px rgba(31,10,20,.07);--sh2:0 8px 28px rgba(215,15,100,.22)}
+html{scroll-behavior:smooth}body{font-family:'Hind Siliguri',system-ui,'Noto Sans Bengali',sans-serif!important;background:var(--bg)!important;color:var(--ink)!important;-webkit-font-smoothing:antialiased}
+header{background:linear-gradient(120deg,#b30d54,#d70f64 55%,#ff4d6d)!important;box-shadow:0 4px 20px rgba(179,13,84,.35);border-radius:0 0 22px 22px}
+.logo{display:flex;align-items:center;gap:10px;font-size:27px!important;letter-spacing:-.5px}
+.dfmark{width:42px;height:42px;flex:none;background:#fff;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;font-size:24px;box-shadow:inset 0 -3px 0 rgba(215,15,100,.15)}
+.tag{font-size:13.5px!important;opacity:.95!important;margin-top:2px}
+main{max-width:720px;margin:0 auto;padding:16px 14px!important}
+h2{font-size:19px!important;font-weight:700;margin:18px 2px 12px!important}
+h3{font-size:16.5px}
+.card{background:var(--card)!important;border:1px solid var(--line);border-radius:20px!important;padding:16px!important;margin-bottom:13px!important;box-shadow:var(--sh)!important}
+.card[onclick]{cursor:pointer;transition:transform .12s,box-shadow .12s}.card[onclick]:active{transform:scale(.985);box-shadow:var(--sh2)!important}
+.thumb{width:76px!important;height:76px!important;border-radius:18px!important;background:linear-gradient(145deg,#fff0f5,#ffe0eb)!important;font-size:40px!important}
+.rname{font-size:17.5px!important;font-weight:700!important}
+.meta{color:var(--mut)!important;font-size:13.5px!important;line-height:1.6!important}
+.badge{background:#fff0f5!important;color:var(--df)!important;border:1px solid #ffd3e2;border-radius:999px!important;padding:3px 10px!important;font-size:12px!important}
+button{background:linear-gradient(120deg,#d70f64,#f43f6e)!important;color:#fff!important;border-radius:999px!important;padding:12px 20px!important;font-family:inherit;font-weight:700!important;box-shadow:0 4px 14px rgba(215,15,100,.28);transition:transform .1s,opacity .15s;margin:3px 2px}
+button:active{transform:scale(.97)}button:disabled{opacity:.45;box-shadow:none}
+button.gray{background:#f3f4f6!important;color:var(--ink)!important;box-shadow:none;border:1px solid #e5e7eb}
+button.green{background:linear-gradient(120deg,#12805c,#16a34a)!important;box-shadow:0 4px 14px rgba(18,128,92,.3)}
+input,select,textarea{font-family:inherit;border:1.5px solid #e8dde2!important;border-radius:14px!important;padding:13px 14px!important;font-size:15.5px!important;background:#fff!important;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--df)!important;box-shadow:0 0 0 3px rgba(215,15,100,.14)}
+nav{background:rgba(255,255,255,.96)!important;backdrop-filter:blur(10px);box-shadow:0 -4px 22px rgba(31,10,20,.12)!important;padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none!important;box-shadow:none;color:#8a8f98!important;font-size:13px!important;padding:11px 4px 9px!important;margin:0;border-radius:0!important}
+nav button.on{color:var(--df)!important}
+.qty button{width:36px!important;height:36px!important;padding:0!important;font-size:18px}
+.cats{scrollbar-width:none;padding:2px 2px 10px!important}.cats::-webkit-scrollbar{display:none}
+.cat{background:#fff!important;border:1px solid var(--line);border-radius:999px!important;padding:9px 17px!important;font-weight:600;box-shadow:var(--sh)}
+.cat.on{background:linear-gradient(120deg,#d70f64,#f43f6e)!important;color:#fff!important;border-color:transparent}
+.notice{border-radius:18px!important;padding:15px!important;line-height:1.6}
+.ok{background:#e9f8f1!important;border-color:#a7e3c6!important}.err{background:#fff0f0!important;border-color:#ffc4c4!important}
+.livemap{border-radius:18px!important;box-shadow:var(--sh)}
+.maplink{color:var(--df)!important;text-decoration:none}
+.locbtn{width:100%;text-align:left;border-radius:18px!important;padding:15px!important;font-size:16px!important}
+.locbtn small{display:block;font-weight:500;opacity:.92;font-size:13px;margin-top:3px}
+.alertbar{border-radius:20px!important;box-shadow:0 10px 34px rgba(179,13,84,.45)!important}
+.soundbtn{width:100%}
+.grid{gap:12px!important}.stat{background:linear-gradient(145deg,#fff0f5,#fff)!important;border:1px solid #ffd3e2;border-radius:18px!important;padding:16px!important}
+.stat b{color:var(--df)!important;font-size:28px!important}
+.row{border-top:1px solid var(--line)!important;padding:12px 0!important}
+#dftoast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,16px);max-width:min(92vw,480px);background:#1f1f23;color:#fff;padding:13px 18px;border-radius:16px;font-size:15px;line-height:1.5;box-shadow:0 10px 32px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.25s;z-index:999;text-align:center}
+#dftoast.show{opacity:1;transform:translate(-50%,0)}
+#dfcartbar{position:fixed;left:14px;right:14px;bottom:76px;max-width:692px;margin:auto;background:linear-gradient(120deg,#d70f64,#f43f6e);color:#fff;border-radius:18px;padding:15px 18px;display:none;align-items:center;justify-content:space-between;box-shadow:0 10px 30px rgba(215,15,100,.4);z-index:40;cursor:pointer;font-weight:700;font-size:16px}
+@media(max-width:380px){.thumb{width:62px!important;height:62px!important;font-size:32px!important}.logo{font-size:24px!important}main{padding:12px 10px!important}}
+</style></head>
+<body><header><div class="logo"><span class="dfmark">🛵</span>DoorFast</div><div class="tag">খাবার অর্ডার করুন, দরজায় পৌঁছে যাবে</div></header><main id="app"></main><nav><button data-v="home" onclick="nav('home')">🏠 হোম</button><button data-v="cart" onclick="nav('cart')">🛒 কার্ট<span id="cartbadge"></span></button><button data-v="orders" onclick="nav('orders')">🧾 অর্ডার</button><button data-v="settings" onclick="nav('settings')">⚙️ সেটিংস</button></nav><script>const $=id=>document.getElementById(id);
 let SERVER=(location.protocol.startsWith('http')?location.origin:'https://doorfast-server.vercel.app');
 async function api(p,m='GET',b,token){let lastErr;
  for(let attempt=0;attempt<3;attempt++){try{
@@ -41,7 +86,7 @@ function render(notice=''){let h=notice?`<div class="notice">${notice}</div>`:''
   h+=RESTS.filter(r=>CAT==='সব'||r.cat===CAT).map(r=>`<div class="card" onclick="openRest('${r.id}')"><div class="flex"><div class="thumb">${r.emoji}</div><div><div class="rname">${r.name} ${r.open?'':'🔒 বন্ধ'}</div><div class="meta">⭐ ${r.rating} • ${r.time} • ডেলিভারি ফি ৳${r.fee}</div>${r.offer?`<span class="badge">${r.offer}</span>`:''}</div></div></div>`).join('');
  }
  if(VIEW==='menu'&&CUR){h+=`<button class="gray" onclick="nav('home')">← ফিরে যান</button><h2>${CUR.emoji} ${CUR.name}</h2>`;
-  h+=CUR.menu.map(m=>`<div class="card"><div class="flex"><div class="thumb">${m.emoji||'🍽️'}</div><div style="flex:1"><div class="rname">${m.name}</div><div class="meta">৳${m.price} ${m.available?'':'• এখন নেই'}</div></div>
+  h+=CUR.menu.map(m=>`<div class="card"><div class="flex"><div class="thumb">${m.emoji||'🍽️'}</div><div style="flex:1"><div class="rname">${m.name}</div><div class="meta">৳${m.price}${m.cat?' • '+m.cat:''} ${m.available?'':'• এখন নেই'}${m.desc?'<br>'+m.desc:''}</div></div>
   <div class="qty"><button onclick="add('${m.id}',-1)">−</button><b>${CART[m.id]?.qty||0}</b><button onclick="add('${m.id}',1)" ${m.available?'':'disabled'}>+</button></div></div></div>`).join('');
  }
  if(VIEW==='cart'){const items=Object.values(CART);const sub=items.reduce((a,i)=>a+i.price*i.qty,0);
@@ -75,7 +120,7 @@ async function order(){const btn=$('orderbtn');if(btn&&btn.disabled)return;try{i
  if(btn){btn.disabled=true;btn.textContent='⏳ অর্ডার পাঠানো হচ্ছে…'}
  localStorage.setItem('df_name',customer.name);localStorage.setItem('df_phone',customer.phone);localStorage.setItem('df_addr',customer.address);
  const items=Object.values(CART).map(i=>({id:i.id,qty:i.qty}));
- const rid=Object.values(CART)[0]?.restaurantId||CUR?.id;const j=await api('/api/orders','POST',{customer,restaurantId:rid,items});
+ const rid=Object.values(CART)[0]?.restaurantId||CUR?.id;const j=await api('/api/orders','POST',{customer,restaurantId:rid,items},localStorage.getItem('df_cust_token')||undefined);
  CART={};alert('🎉 অর্ডার সফল! অর্ডার নম্বর #'+j.order.id);VIEW='orders';render();
  }catch(e){if(btn){btn.disabled=false;btn.textContent='অর্ডার করুন'}const m=$('omsg');if(m)m.innerHTML=`<div class="notice err">❌ ${e.message}</div>`;else alert(e.message)}}
 let MAPS={},MARKERS={},ORD_SIG='';
@@ -162,4 +207,35 @@ async function loadOrders(){const phone=localStorage.getItem('df_phone');const e
  if(CUST_AUTO&&LOC&&LOC.source==='gps'&&act&&!CUST_ORDER&&!CUST_SUPPRESS.has(act.id))startCustShare(act.id)}
  catch(e){el.innerHTML=`<div class="notice err">❌ ${e.message}</div>`}}
 init();setInterval(()=>{if(VIEW==='orders'&&!document.hidden)loadOrders()},10000);
-</script></body></html>
+</script><div id="dftoast"></div><script>(function(){var t;window.dfToast=function(m){var e=document.getElementById('dftoast');e.textContent=m;e.classList.add('show');clearTimeout(t);t=setTimeout(function(){e.classList.remove('show')},3400)};window.alert=function(m){dfToast(String(m))}})();</script><div id="dfcartbar" onclick="nav('cart')"><span id="dfcartinfo"></span><span>কার্ট দেখুন →</span></div><script>setInterval(function(){try{var b=document.getElementById('dfcartbar');var items=Object.values(CART||{});var n=items.reduce(function(a,i){return a+i.qty},0);var total=items.reduce(function(a,i){return a+i.price*i.qty},0);if(n>0&&VIEW!=='cart'){b.style.display='flex';document.getElementById('dfcartinfo').textContent='🛒 '+n+'টি খাবার • ৳'+total}else b.style.display='none'}catch(e){}},500);</script>
+<script>
+/* DoorFast customer account */
+window.DF_USER=JSON.parse(localStorage.getItem('df_cust_user')||'null');
+window.DF_CTOKEN=localStorage.getItem('df_cust_token')||'';
+function dfSaveUser(j){DF_CTOKEN=j.token;DF_USER=j.user;localStorage.setItem('df_cust_token',DF_CTOKEN);localStorage.setItem('df_cust_user',JSON.stringify(DF_USER));
+ localStorage.setItem('df_name',DF_USER.name||'');localStorage.setItem('df_phone',DF_USER.phone||'');if(DF_USER.address)localStorage.setItem('df_addr',DF_USER.address);dfAcctBtn()}
+function dfAcctBtn(){let b=document.getElementById('dfacct');if(!b){b=document.createElement('button');b.id='dfacct';b.style.cssText='position:absolute;right:14px;top:16px;background:rgba(255,255,255,.22)!important;box-shadow:none;padding:9px 15px!important;font-size:14px';b.onclick=dfAcct;document.querySelector('header').style.position='sticky';document.querySelector('header').appendChild(b)}
+ b.textContent=DF_USER?('👤 '+DF_USER.name.split(' ')[0]):'👤 লগইন'}
+function dfModal(html){let m=document.getElementById('dfmodal');if(!m){m=document.createElement('div');m.id='dfmodal';m.style.cssText='position:fixed;inset:0;background:rgba(20,5,12,.55);z-index:200;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(m)}
+ m.innerHTML='<div style="background:#fff;width:min(100%,560px);max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:22px">'+html+'</div>';m.style.display='flex';m.onclick=e=>{if(e.target===m)m.style.display='none'}}
+function dfClose(){document.getElementById('dfmodal').style.display='none'}
+function dfAcct(){if(DF_USER){dfModal(`<h2>👤 আমার অ্যাকাউন্ট</h2><div class="card"><b>${DF_USER.name}</b><div class="meta">📱 ${DF_USER.phone}</div></div>
+ <label>নাম</label><input id="pfname" value="${DF_USER.name}"><label>ঠিকানা</label><textarea id="pfaddr">${DF_USER.address||''}</textarea>
+ <button style="width:100%" onclick="dfProfile()">প্রোফাইল সেভ করুন</button>
+ <h3 style="margin:16px 0 6px">পাসওয়ার্ড বদলান</h3><input id="oldpw" type="password" placeholder="পুরনো পাসওয়ার্ড"><input id="newpw" type="password" placeholder="নতুন পাসওয়ার্ড">
+ <button class="gray" style="width:100%" onclick="dfChangePw()">পাসওয়ার্ড বদলান</button>
+ <button class="gray" style="width:100%;margin-top:10px" onclick="dfLogout()">লগআউট</button><div id="dfmsg"></div>`);return}
+ dfModal(`<h2>👤 লগইন / অ্যাকাউন্ট খুলুন</h2><div class="meta">অ্যাকাউন্ট থাকলে অর্ডার ও ঠিকানা সেভ থাকবে। অ্যাকাউন্ট ছাড়াও অর্ডার করা যাবে।</div>
+ <input id="acname" placeholder="নাম (নতুন অ্যাকাউন্টের জন্য)"><input id="acphone" inputmode="tel" placeholder="মোবাইল নম্বর (017...)">
+ <input id="acpass" type="password" placeholder="পাসওয়ার্ড"><input id="acaddr" placeholder="ঠিকানা (নতুন অ্যাকাউন্টের জন্য, ঐচ্ছিক)">
+ <button style="width:100%" onclick="dfLogin()">লগইন করুন</button>
+ <button class="green" style="width:100%;margin-top:8px" onclick="dfRegister()">নতুন অ্যাকাউন্ট খুলুন</button><div id="dfmsg"></div>`)}
+async function dfRegister(){try{const j=await api('/api/auth/register','POST',{name:$('acname').value,phone:$('acphone').value,password:$('acpass').value,address:$('acaddr').value});dfSaveUser(j);dfClose();alert('অ্যাকাউন্ট তৈরি হয়েছে 🎉 স্বাগতম '+DF_USER.name);render()}catch(e){$('dfmsg').innerHTML='<div class="notice err">❌ '+e.message+'</div>'}}
+async function dfLogin(){try{const j=await api('/api/auth/login','POST',{role:'customer',phone:$('acphone').value,password:$('acpass').value});dfSaveUser(j);dfClose();alert('স্বাগতম '+DF_USER.name+' 🎉');render()}catch(e){$('dfmsg').innerHTML='<div class="notice err">❌ '+e.message+'</div>'}}
+async function dfProfile(){try{const j=await api('/api/auth/profile','POST',{name:$('pfname').value,address:$('pfaddr').value},DF_CTOKEN);DF_USER=j.user;localStorage.setItem('df_cust_user',JSON.stringify(DF_USER));localStorage.setItem('df_name',DF_USER.name);localStorage.setItem('df_addr',DF_USER.address||'');dfAcctBtn();alert(j.message)}catch(e){alert('❌ '+e.message)}}
+async function dfChangePw(){try{const j=await api('/api/auth/change-password','POST',{oldPassword:$('oldpw').value,newPassword:$('newpw').value},DF_CTOKEN);DF_CTOKEN=j.token;localStorage.setItem('df_cust_token',DF_CTOKEN);alert(j.message)}catch(e){alert('❌ '+e.message)}}
+function dfLogout(){DF_USER=null;DF_CTOKEN='';localStorage.removeItem('df_cust_user');localStorage.removeItem('df_cust_token');dfAcctBtn();dfClose();alert('লগআউট হয়েছে');render()}
+dfAcctBtn();
+setInterval(()=>{try{if(DF_USER){const n=$('cname'),p=$('cphone'),a=$('caddr');if(n&&!n.value)n.value=DF_USER.name||'';if(p&&!p.value)p.value=DF_USER.phone||'';if(a&&!a.value)a.value=DF_USER.address||''}}catch(e){}},700);
+</script>
+</body></html>
