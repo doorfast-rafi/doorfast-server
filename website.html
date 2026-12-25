@@ -76,34 +76,87 @@ async function order(){const btn=$('orderbtn');if(btn&&btn.disabled)return;try{i
  CART={};alert('🎉 অর্ডার সফল! অর্ডার নম্বর #'+j.order.id);VIEW='orders';render();
  }catch(e){if(btn){btn.disabled=false;btn.textContent='অর্ডার করুন'}const m=$('omsg');if(m)m.innerHTML=`<div class="notice err">❌ ${e.message}</div>`;else alert(e.message)}}
 let MAPS={},MARKERS={},ORD_SIG='';
+// ---- কাস্টমারের নিজের লাইভ লোকেশন ----
+let CUST_WATCH=null,CUST_ORDER=null,CUST_TIMER=null,CUST_LAST_SENT=0,CUST_POS=null,CUST_MSG='';
+let CUST_AUTO=localStorage.getItem('df_cust_share_auto')!=='0';
+let CUST_SUPPRESS=new Set();
+function custActive(o){return o&&!['delivered','cancelled','rejected'].includes(o.status)}
+function setCustMsg(id,m){CUST_MSG=m;const e=$('custshare-'+escId(id));if(e)e.innerHTML=m}
+async function pushCustLocation(){if(!CUST_ORDER||!CUST_POS)return;
+ try{await api('/api/order-location/customer','POST',{orderId:CUST_ORDER,phone:localStorage.getItem('df_phone')||'',lat:CUST_POS.lat,lng:CUST_POS.lng});
+  CUST_LAST_SENT=Date.now();
+  setCustMsg(CUST_ORDER,'🟢 লাইভ লোকেশন চালু আছে — রাইডার ম্যাপে আপনাকে দেখতে পাচ্ছে।<br>শেষ পাঠানো: '+new Date(CUST_LAST_SENT).toLocaleTimeString('bn-BD'));
+  if(MARKERS[CUST_ORDER]&&MARKERS[CUST_ORDER].customer)MARKERS[CUST_ORDER].customer.setLatLng([CUST_POS.lat,CUST_POS.lng]);
+ }catch(e){setCustMsg(CUST_ORDER,'⚠️ '+(e.message||'লোকেশন পাঠানো যায়নি, আবার চেষ্টা হচ্ছে…'));
+  if(e.status===400||e.status===404)stopCustShare(false)}}
+function onCustPos(pos){CUST_POS={lat:pos.coords.latitude,lng:pos.coords.longitude};
+ if(Date.now()-CUST_LAST_SENT>=14000)pushCustLocation()}
+function onCustErr(e){if(CUST_ORDER)setCustMsg(CUST_ORDER,e&&e.code===1?'❌ লোকেশনের অনুমতি পাওয়া যায়নি। ফোনের সেটিংসে এই অ্যাপের লোকেশন অনুমতি চালু করে আবার বাটনে চাপ দিন।':'⚠️ GPS লোকেশন পাওয়া যাচ্ছে না। খোলা জায়গায় গিয়ে আবার চেষ্টা করুন।')}
+function startCustShare(orderId){if(CUST_ORDER===orderId&&CUST_WATCH!==null)return;
+ stopCustShare(false);CUST_ORDER=orderId;CUST_SUPPRESS.delete(orderId);
+ if(!navigator.geolocation){setCustMsg(orderId,'❌ এই ফোনে GPS লোকেশন পাওয়া যাচ্ছে না।');CUST_ORDER=null;return}
+ setCustMsg(orderId,'📍 লাইভ লোকেশন চালু হচ্ছে — GPS খোঁজা হচ্ছে…');
+ CUST_WATCH=navigator.geolocation.watchPosition(onCustPos,onCustErr,{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+ if(!CUST_TIMER)CUST_TIMER=setInterval(()=>{if(CUST_ORDER&&CUST_POS&&Date.now()-CUST_LAST_SENT>=14000)pushCustLocation()},15000);
+ const b=$('custbtn-'+escId(orderId));if(b){b.textContent='⏹️ লাইভ লোকেশন বন্ধ করুন';b.className='gray';b.onclick=()=>stopCustShare(true)}}
+function stopCustShare(notifyServer){const id=CUST_ORDER;
+ if(CUST_WATCH!==null&&navigator.geolocation)navigator.geolocation.clearWatch(CUST_WATCH);
+ CUST_WATCH=null;if(CUST_TIMER){clearInterval(CUST_TIMER);CUST_TIMER=null}
+ CUST_ORDER=null;CUST_LAST_SENT=0;
+ if(id){CUST_SUPPRESS.add(id);
+  if(notifyServer)api('/api/order-location/customer','POST',{orderId:id,phone:localStorage.getItem('df_phone')||'',stop:true}).catch(()=>{});
+  setCustMsg(id,'লাইভ লোকেশন বন্ধ আছে। রাইডার যাতে সহজে খুঁজে পায়, চালু রাখলে ভালো হয়।');
+  const b=$('custbtn-'+escId(id));if(b){b.textContent='📍 আমার লাইভ লোকেশন দিন';b.className='green';b.onclick=()=>startCustShare(id)}}}
+function toggleCustAuto(cb){CUST_AUTO=cb.checked;localStorage.setItem('df_cust_share_auto',CUST_AUTO?'1':'0');
+ if(CUST_AUTO){CUST_SUPPRESS.clear();loadOrders()}else if(CUST_ORDER)stopCustShare(true)}
+function shareBox(o){if(!custActive(o))return '';
+ const on=CUST_ORDER===o.id;
+ return `<div class="notice ${on?'ok':''}" style="margin-top:10px"><b>📍 আমার লাইভ লোকেশন</b>
+ <div class="meta" id="custshare-${escId(o.id)}">${on?(CUST_MSG||'🟢 লাইভ লোকেশন চালু আছে'):'রাইডার যাতে সহজে আপনাকে খুঁজে পায়, লাইভ লোকেশন দিন। ডেলিভারি শেষ হলে নিজে নিজে বন্ধ হয়ে যাবে।'}</div>
+ <button id="custbtn-${escId(o.id)}" class="${on?'gray':'green'}" onclick="${on?'stopCustShare(true)':`startCustShare('${o.id}')`}">${on?'⏹️ লাইভ লোকেশন বন্ধ করুন':'📍 আমার লাইভ লোকেশন দিন'}</button>
+ <label class="meta" style="display:block;margin-top:8px"><input type="checkbox" style="width:auto" ${CUST_AUTO?'checked':''} onchange="toggleCustAuto(this)"> অর্ডারের পর নিজে নিজে লাইভ লোকেশন চালু হবে</label></div>`}
+
 function escId(id){return String(id).replace(/[^a-zA-Z0-9_-]/g,'')}
 async function updateLiveMaps(){for(const id of Object.keys(MAPS)){await fetchLive(id)}}
 async function fetchLive(id){const st=$('livest-'+escId(id));if(!st)return;
  try{const j=await api('/api/order-location?id='+encodeURIComponent(id));
-  if(!j.location){st.innerHTML='📍 '+(j.message||'রাইডারের লোকেশন এখনো পাওয়া যায়নি');return}
-  const loc=j.location;const ago=loc.ageSeconds<60?'এইমাত্র':Math.round(loc.ageSeconds/60)+' মিনিট আগে';
-  st.innerHTML=`🛵 রাইডার আসছে — লাইভ লোকেশন (${ago})<br><a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${loc.lat},${loc.lng}">Google Maps-এ দেখুন</a>`;
+  const loc=j.location||j.riderLocation;
+  const cust=j.customerLocation?{lat:j.customerLocation.lat,lng:j.customerLocation.lng}:j.customer;
+  if(loc){const ago=loc.ageSeconds<60?'এইমাত্র':Math.round(loc.ageSeconds/60)+' মিনিট আগে';
+   st.innerHTML=`🛵 রাইডার আসছে — লাইভ লোকেশন (${ago})<br><a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${loc.lat},${loc.lng}">Google Maps-এ দেখুন</a>`}
+  else st.innerHTML='📍 '+(j.message||'রাইডারের লোকেশন এখনো পাওয়া যায়নি')+(j.customerLocation?'<br>🏠 আপনার লাইভ লোকেশন রাইডার দেখতে পাচ্ছে।':'');
   const el=$('map-'+escId(id));if(!el||typeof L==='undefined')return;
-  if(!MAPS[id]){MAPS[id]=L.map(el).setView([loc.lat,loc.lng],15);
+  const center=loc?[loc.lat,loc.lng]:(cust?[cust.lat,cust.lng]:null);if(!center)return;
+  if(!MAPS[id]){MAPS[id]=L.map(el).setView(center,15);
    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(MAPS[id]);
-   MARKERS[id]={rider:L.marker([loc.lat,loc.lng],{icon:L.divIcon({className:'',html:'<div style="font-size:30px">🛵</div>',iconSize:[36,36],iconAnchor:[18,18]})}).addTo(MAPS[id]).bindPopup('রাইডার 🛵')};
-   if(j.customer)MARKERS[id].customer=L.marker([j.customer.lat,j.customer.lng],{icon:L.divIcon({className:'',html:'<div style="font-size:28px">🏠</div>',iconSize:[34,34],iconAnchor:[17,17]})}).addTo(MAPS[id]).bindPopup('আপনার ঠিকানা 🏠');
+   MARKERS[id]={};
    if(j.zone)L.circle([j.zone.lat,j.zone.lng],{radius:(j.zone.radiusKm||5)*1000,color:'#e21b5a',weight:1,fillOpacity:.05}).addTo(MAPS[id]);
-   const pts=[[loc.lat,loc.lng]];if(j.customer)pts.push([j.customer.lat,j.customer.lng]);
-   if(pts.length>1)MAPS[id].fitBounds(pts,{padding:[35,35]});
-   setTimeout(()=>{if(MAPS[id])MAPS[id].invalidateSize()},200);
-  }else{MARKERS[id].rider.setLatLng([loc.lat,loc.lng])}
+   setTimeout(()=>{if(MAPS[id])MAPS[id].invalidateSize()},200)}
+  const mk=(key,pt,emoji,label)=>{if(!pt)return;
+   if(!MARKERS[id][key])MARKERS[id][key]=L.marker(pt,{icon:L.divIcon({className:'',html:'<div style="font-size:30px">'+emoji+'</div>',iconSize:[36,36],iconAnchor:[18,18]})}).addTo(MAPS[id]).bindPopup(label);
+   else MARKERS[id][key].setLatLng(pt)};
+  mk('rider',loc?[loc.lat,loc.lng]:null,'🛵','রাইডার 🛵');
+  mk('customer',cust?[cust.lat,cust.lng]:null,'🏠','আপনি এখানে 🏠');
+  const pts=[];if(loc)pts.push([loc.lat,loc.lng]);if(cust)pts.push([cust.lat,cust.lng]);
+  if(pts.length>1&&!MAPS[id]._fitted){MAPS[id].fitBounds(pts,{padding:[35,35]});MAPS[id]._fitted=true}
  }catch(e){st.innerHTML='📍 রাইডারের লোকেশন এখনো পাওয়া যায়নি'}}
 async function loadOrders(){const phone=localStorage.getItem('df_phone');const el=$('olist');if(!el)return;
  if(!phone){el.innerHTML='<div class="card">আগে অর্ডার করুন, তারপর এখানে দেখা যাবে।</div>';return}
  try{const j=await api('/api/orders?phone='+encodeURIComponent(phone));
  const sig=j.orders.map(o=>o.id+':'+o.status+':'+(o.riderId||'')).join('|');
- if(sig===ORD_SIG&&el.querySelector('.card')){updateLiveMaps();return}
+ if(sig===ORD_SIG&&el.querySelector('.card')){updateLiveMaps();
+   if(CUST_ORDER&&!j.orders.some(o=>o.id===CUST_ORDER&&custActive(o)))stopCustShare(false);
+   const act0=j.orders.find(o=>custActive(o));
+   if(CUST_AUTO&&act0&&!CUST_ORDER&&!CUST_SUPPRESS.has(act0.id))startCustShare(act0.id);
+   return}
  ORD_SIG=sig;MAPS={};MARKERS={};
- el.innerHTML=j.orders.map(o=>{const active=o.riderId&&['rider_assigned','delivering'].includes(o.status);
+ el.innerHTML=j.orders.map(o=>{const active=custActive(o);
   return `<div class="card"><b>#${o.id}</b> <span class="badge">${o.statusBn}</span><div class="meta">${o.restaurantName}<br>${o.items.map(i=>i.name+' ×'+i.qty).join(', ')}<br>মোট ৳${o.total} • ${o.payment}<br>রাইডার: ${o.riderName||'এখনো নিয়োগ হয়নি'}</div>
-  ${active?`<div class="livemap" id="map-${escId(o.id)}"></div><div class="meta" id="livest-${escId(o.id)}">📍 রাইডারের লোকেশন খোঁজা হচ্ছে…</div>`:''}</div>`}).join('')||'<div class="card">কোনো অর্ডার নেই</div>';
- j.orders.filter(o=>o.riderId&&['rider_assigned','delivering'].includes(o.status)).forEach(o=>{MAPS[o.id]=null;fetchLive(o.id)})}
+  ${active?`<div class="livemap" id="map-${escId(o.id)}"></div><div class="meta" id="livest-${escId(o.id)}">📍 লাইভ লোকেশন খোঁজা হচ্ছে…</div>`:''}${shareBox(o)}</div>`}).join('')||'<div class="card">কোনো অর্ডার নেই</div>';
+ j.orders.filter(o=>custActive(o)).forEach(o=>{MAPS[o.id]=null;fetchLive(o.id)});
+ const act=j.orders.find(o=>custActive(o));
+ if(CUST_ORDER&&!j.orders.some(o=>o.id===CUST_ORDER&&custActive(o)))stopCustShare(false);
+ if(CUST_AUTO&&act&&!CUST_ORDER&&!CUST_SUPPRESS.has(act.id))startCustShare(act.id)}
  catch(e){el.innerHTML=`<div class="notice err">❌ ${e.message}</div>`}}
 init();setInterval(()=>{if(VIEW==='orders'&&!document.hidden)loadOrders()},10000);
 </script></body></html>

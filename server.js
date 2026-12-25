@@ -58,7 +58,11 @@ const STATUS_BN={new:'নতুন অর্ডার',accepted:'Vendor গ্�
 function freshLoc(riderId){const l=riderId&&data.riderLocations?data.riderLocations[riderId]:null;
  if(!l)return null;const age=Date.now()-new Date(l.updatedAt).getTime();
  return {...l,ageSeconds:Math.max(0,Math.round(age/1000)),fresh:age<5*60*1000}}
-function pubOrder(o){const l=freshLoc(o.riderId);return{...o,statusBn:STATUS_BN[o.status]||o.status,riderLocation:(l&&l.fresh)?l:null}}
+function freshCustomerLoc(o){const l=o&&o.customerLocation;if(!l)return null;
+ const age=Date.now()-new Date(l.updatedAt).getTime();
+ return {...l,ageSeconds:Math.max(0,Math.round(age/1000)),fresh:age<10*60*1000}}
+function pubOrder(o){const l=freshLoc(o.riderId),c=freshCustomerLoc(o);
+ return{...o,statusBn:STATUS_BN[o.status]||o.status,riderLocation:(l&&l.fresh)?l:null,customerLocation:(c&&c.fresh)?c:null}}
 function pubRest(r){const{pin,...x}=r;return x}
 
 const handler=async(req,res)=>{
@@ -95,18 +99,35 @@ const handler=async(req,res)=>{
   if(p==='/api/orders'&&req.method==='GET'){const phone=u.searchParams.get('phone'),id=u.searchParams.get('id');
     let list=data.orders;if(id)list=list.filter(o=>o.id===id);if(phone)list=list.filter(o=>o.customer.phone===phone);
     return send(res,200,{orders:list.map(pubOrder)})}
+  if(p==='/api/order-location/customer'&&req.method==='POST'){const b=await body(req);
+    const o=data.orders.find(x=>x.id===b.orderId);
+    if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
+    const norm=v=>String(v||'').replace(/[^0-9]/g,'').replace(/^880/,'0');
+    if(!b.phone||norm(b.phone)!==norm(o.customer&&o.customer.phone))
+      return send(res,403,{ok:false,message:'মোবাইল নম্বর মিলছে না, লাইভ লোকেশন দেওয়া যায়নি। অর্ডারের মোবাইল নম্বরটাই ব্যবহার করুন।'});
+    if(b.stop){o.customerLocation=null;save();return send(res,200,{ok:true,message:'লাইভ লোকেশন বন্ধ করা হয়েছে'})}
+    if(['delivered','cancelled','rejected'].includes(o.status))
+      return send(res,400,{ok:false,message:'অর্ডার শেষ হয়ে গেছে, লাইভ লোকেশন আর লাগবে না।'});
+    const lat=+b.lat,lng=+b.lng;
+    if(isNaN(lat)||isNaN(lng)||lat<-90||lat>90||lng<-180||lng>180)return send(res,400,{ok:false,message:'সঠিক লোকেশন পাওয়া যায়নি'});
+    o.customerLocation={lat,lng,updatedAt:new Date().toISOString()};save();
+    return send(res,200,{ok:true,customerLocation:freshCustomerLoc(o),message:'আপনার লাইভ লোকেশন রাইডার দেখতে পাচ্ছে 📍'})}
   if((p==='/api/order-location'||/^\/api\/orders\/[^/]+\/location$/.test(p))&&req.method==='GET'){
     const id=u.searchParams.get('id')||decodeURIComponent(p.split('/')[3]||'');
     const o=data.orders.find(x=>x.id===id);
     if(!o)return send(res,404,{ok:false,location:null,message:'অর্ডার পাওয়া যায়নি'});
     const zone=data.zones.find(z=>z.id===o.zoneId);
+    const cl=freshCustomerLoc(o);
+    const custLive=(cl&&cl.fresh)?cl:null;
     const base={ok:true,orderId:o.id,status:o.status,statusBn:STATUS_BN[o.status]||o.status,riderName:o.riderName||null,
-      customer:(o.customer&&o.customer.lat!=null)?{lat:+o.customer.lat,lng:+o.customer.lng}:null,
+      customer:custLive?{lat:custLive.lat,lng:custLive.lng}:(o.customer&&o.customer.lat!=null)?{lat:+o.customer.lat,lng:+o.customer.lng}:null,
+      customerLocation:custLive,
+      customerMessage:custLive?'কাস্টমারের লাইভ লোকেশন দেখানো হচ্ছে 🏠':'কাস্টমারের লাইভ লোকেশন এখনো পাওয়া যায়নি',
       zone:zone?{name:zone.name,lat:zone.lat,lng:zone.lng,radiusKm:zone.radiusKm}:null};
-    if(!o.riderId)return send(res,200,{...base,location:null,message:'রাইডার এখনো নিয়োগ হয়নি, তাই লাইভ লোকেশন নেই।'});
+    if(!o.riderId)return send(res,200,{...base,location:null,riderLocation:null,message:'রাইডার এখনো নিয়োগ হয়নি, তাই রাইডারের লাইভ লোকেশন নেই।'});
     const l=freshLoc(o.riderId);
-    if(!l||!l.fresh)return send(res,200,{...base,location:null,message:'রাইডারের লোকেশন এখনো পাওয়া যায়নি। রাইডার অ্যাপ খোলা থাকলে একটু পর দেখা যাবে।'});
-    return send(res,200,{...base,location:l,message:'রাইডারের লাইভ লোকেশন দেখানো হচ্ছে 🛵'})}
+    if(!l||!l.fresh)return send(res,200,{...base,location:null,riderLocation:null,message:'রাইডারের লোকেশন এখনো পাওয়া যায়নি। রাইডার অ্যাপ খোলা থাকলে একটু পর দেখা যাবে।'});
+    return send(res,200,{...base,location:l,riderLocation:l,message:'রাইডারের লাইভ লোকেশন দেখানো হচ্ছে 🛵'})}
   // vendor
   if(p.startsWith('/api/vendor/')){const s=auth(req);if(!s||s.role!=='vendor')return send(res,401,{ok:false,message:'লগইন করুন'});
     const r=data.restaurants.find(x=>x.id===s.id);
