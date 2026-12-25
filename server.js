@@ -1,7 +1,7 @@
 // DoorFast server — zero dependencies, Node.js plain http, JSON file DB
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=process.env.PORT||3000;
-const DB=path.join(__dirname,'data.json');
+const DB=process.env.VERCEL?'/tmp/doorfast-data.json':path.join(__dirname,'data.json');
 function menu(arr){return arr.map((x,i)=>({id:'m'+(i+1)+'_'+Math.random().toString(36).slice(2,6),name:x[0],price:x[1],emoji:x[2]||'🍽️',available:true}))}
 function seed(){return{
  adminPin:'1234',
@@ -34,7 +34,7 @@ const STATUS_BN={new:'নতুন অর্ডার',accepted:'Vendor গ্�
 function pubOrder(o){return{...o,statusBn:STATUS_BN[o.status]||o.status}}
 function pubRest(r){const{pin,...x}=r;return x}
 
-const server=http.createServer(async(req,res)=>{
+const handler=async(req,res)=>{
  const u=new URL(req.url,'http://x'),p=u.pathname;
  if(req.method==='OPTIONS')return send(res,200,{ok:true});
  try{
@@ -123,5 +123,7 @@ const server=http.createServer(async(req,res)=>{
   }
   return send(res,404,{ok:false,message:'পাওয়া যায়নি'});
  }catch(e){console.error(e);return send(res,500,{ok:false,message:'সার্ভার সমস্যা: '+e.message})}
-});
-server.listen(PORT,'0.0.0.0',()=>console.log('DoorFast server চলছে: http://localhost:'+PORT+'  Admin: http://localhost:'+PORT+'/admin'));
+};
+const server=http.createServer(handler);
+module.exports=handler;
+if(require.main===module)server.listen(PORT,'0.0.0.0',()=>console.log('DoorFast server চলছে: http://localhost:'+PORT+'  Admin: http://localhost:'+PORT+'/admin'));
