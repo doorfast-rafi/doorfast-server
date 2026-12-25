@@ -89,7 +89,15 @@ async function loginAcct(){try{const j=await api('/api/auth/login','POST',{role:
 function logout(){token='';localStorage.removeItem('df_admin_token');location.reload()}
 async function changePw(){const o=prompt('পুরনো পাসওয়ার্ড');if(!o)return;const n=prompt('নতুন পাসওয়ার্ড');if(!n)return;try{const j=await api('/api/auth/change-password','POST',{oldPassword:o,newPassword:n});token=j.token;localStorage.setItem('df_admin_token',token);alert(j.message)}catch(e){alert('❌ '+e.message)}}
 async function login(){try{const j=await api('/api/login','POST',{role:'admin',pin:$('pin').value});token=j.token;localStorage.setItem('df_admin_token',token);load()}catch(e){$('msg').textContent='❌ '+e.message}}
-async function load(){try{DATA=await api('/api/admin/overview');$('login').style.display='none';$('panel').style.display='block';render()}catch(e){if(e.status===401){token='';localStorage.removeItem('df_admin_token')}$('login').style.display='block';$('panel').style.display='none';$('msg').textContent='❌ '+e.message}}
+async function load(){try{const _vals={};document.querySelectorAll('#panel input,#panel select,#panel textarea').forEach(e=>{if(e.id)_vals[e.id]=e.value});
+ const _sy=window.scrollY,_fid=document.activeElement&&document.activeElement.id;
+ DATA=await api('/api/admin/overview');$('login').style.display='none';$('panel').style.display='block';
+ if(window.dfMarkUpdated)dfMarkUpdated();
+ const _sig=JSON.stringify(DATA);
+ if(_sig!==window._ASIG){window._ASIG=_sig;render();
+  Object.keys(_vals).forEach(id=>{const e=document.getElementById(id);if(e&&_vals[id]!==''&&!/^(zn|zla|zln|zr|rd)-/.test(id))e.value=_vals[id]});
+  window.scrollTo(0,_sy);
+  if(_fid&&document.getElementById(_fid)){const fe=document.getElementById(_fid);fe.focus();try{fe.setSelectionRange(fe.value.length,fe.value.length)}catch(e){}}}}catch(e){if(e.status===401){token='';localStorage.removeItem('df_admin_token')}$('login').style.display='block';$('panel').style.display='none';$('msg').textContent='❌ '+e.message}}
 function render(){const s=DATA.stats;
  const cu=document.getElementById('customers');if(cu)cu.innerHTML='<h3>👤 কাস্টমার অ্যাকাউন্ট ('+((DATA.customers||[]).length)+')</h3>'+((DATA.customers||[]).map(c=>`<div class="row"><b>${c.name}</b> <span class="badge">${c.phone}</span><br><small>${c.address||''}</small></div>`).join('')||'<small>এখনো কাস্টমার অ্যাকাউন্ট নেই</small>');
  $('stats').innerHTML=[['আজকের অর্ডার',s.todayOrders],['চলমান অর্ডার',s.pending],['মোট অর্ডার',s.totalOrders],['মোট বিক্রি','৳'+s.sales]].map(x=>`<div class="stat"><b>${x[1]}</b>${x[0]}</div>`).join('');
@@ -116,5 +124,6 @@ async function setStatus(id,status){await api('/api/admin/orders/'+id,'POST',{st
 async function addRest(){try{await api('/api/admin/restaurants','POST',{name:$('rname').value,phone:$('rphone').value,password:$('rpass').value,pin:$('rpin').value,fee:$('rfee').value});load()}catch(e){alert(e.message)}}
 async function addRider(){try{await api('/api/admin/riders','POST',{name:$('dname').value,phone:$('dphone').value,pin:$('dpin').value,password:$('dpass').value});load()}catch(e){alert(e.message)}}
 async function changePin(){try{await api('/api/admin/pin','POST',{pin:$('newpin').value});alert('PIN বদলানো হয়েছে ✅')}catch(e){alert(e.message)}}
+window.__dfResume=()=>{if(token&&$('panel').style.display!=='none')load()};
 if(token)load();setInterval(()=>{if(token&&!document.hidden&&$('panel').style.display!=='none')load()},15000);
-</script><div id="dftoast"></div><script>(function(){var t;window.dfToast=function(m){var e=document.getElementById('dftoast');e.textContent=m;e.classList.add('show');clearTimeout(t);t=setTimeout(function(){e.classList.remove('show')},3400)};window.alert=function(m){dfToast(String(m))}})();</script></body></html>
+</script><div id="dftoast"></div><script>(function(){var t;window.dfToast=function(m){var e=document.getElementById('dftoast');e.textContent=m;e.classList.add('show');clearTimeout(t);t=setTimeout(function(){e.classList.remove('show')},3400)};window.alert=function(m){dfToast(String(m))}})();</script><div id="dfauto">🔄 অটো রিফ্রেশ চালু</div><style>#dfauto{position:fixed;top:8px;right:8px;z-index:60;background:rgba(20,20,20,.72);color:#fff;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;pointer-events:none;font-family:system-ui,'Noto Sans Bengali',sans-serif}</style><script>window.dfMarkUpdated=function(){var e=document.getElementById('dfauto');if(e)e.textContent='🔄 অটো রিফ্রেশ চালু • শেষ আপডেট '+new Date().toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit',second:'2-digit'})};document.addEventListener('visibilitychange',function(){if(!document.hidden&&window.__dfResume)window.__dfResume()});window.addEventListener('focus',function(){if(window.__dfResume)window.__dfResume()});</script></body></html>

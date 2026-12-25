@@ -72,7 +72,7 @@ let LOC=null,LOC_SEQ=0;try{LOC=JSON.parse(localStorage.getItem('df_loc')||'null'
 function setLoc(loc,announce=true){LOC_SEQ++;LOC=loc;try{localStorage.setItem('df_loc',JSON.stringify(LOC))}catch(e){}if(announce)checkZone(LOC_SEQ);else render()}
 const FALLBACK=[{id:'r1',name:'হাজী বিরিয়ানি হাউস',emoji:'🍛',cat:'বিরিয়ানি',rating:4.8,time:'25-35 মিনিট',fee:40,offer:'২০% ছাড়',open:true,menu:[{id:'x1',name:'কাচ্চি বিরিয়ানি',price:320,emoji:'🍛',available:true},{id:'x2',name:'মোরগ পোলাও',price:280,emoji:'🍗',available:true}]}];
 async function init(){$('app').innerHTML='<div class="card">⏳ লোড হচ্ছে… সার্ভার চালু হতে একটু সময় লাগতে পারে।</div>';
- try{const [z,r]=await Promise.all([api('/api/zones'),api('/api/restaurants')]);ZONE=z.zones;RESTS=r.restaurants;const az=ZONE.find(x=>x.active);if(az&&(!LOC||LOC.source==='test')){LOC={lat:az.lat,lng:az.lng,zoneId:az.id,source:'test',label:az.name+' (টেস্ট মোড, জোনের ভেতরে)'};try{localStorage.setItem('df_loc',JSON.stringify(LOC))}catch(e){}}render()}
+ try{const [z,r]=await Promise.all([api('/api/zones'),api('/api/restaurants')]);ZONE=z.zones;RESTS=r.restaurants;const az=ZONE.find(x=>x.active);if(az&&(!LOC||LOC.source==='test')){LOC={lat:az.lat,lng:az.lng,zoneId:az.id,source:'test',label:az.name+' (টেস্ট মোড, জোনের ভেতরে)'};try{localStorage.setItem('df_loc',JSON.stringify(LOC))}catch(e){}}render();if(window.dfMarkUpdated)dfMarkUpdated()}
 catch(e){RESTS=FALLBACK;render('⚠️ সার্ভারে যুক্ত হওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন। <button class="gray" onclick="init()">🔄 আবার চেষ্টা</button>')}}
 function nav(v){VIEW=v;render()}
 function cartCount(){return Object.values(CART).reduce((a,b)=>a+b.qty,0)}
@@ -80,7 +80,7 @@ function render(notice=''){let h=notice?`<div class="notice">${notice}</div>`:''
  if(VIEW==='home'){h+=`<div class="notice ${LOC?'ok':''}">📍 ${LOC?('অর্ডারের লোকেশন: '+LOC.label):'অর্ডারের আগে লোকেশন দিন — শুধু ডেলিভারি জোনের ভেতরে অর্ডার করা যাবে।'}${LOC?'<br><span class="meta">'+(LOC.source==='test'?'টেস্ট মোড চালু — অর্ডার এই জোনের লোকেশনেই যাবে, ফোনের আসল GPS যেখানেই থাকুক। আসল লোকেশনে অর্ডার করতে “আমার লোকেশন নিন” চাপুন।':LOC.source==='gps'?'আসল GPS লোকেশন বেছে নেওয়া হয়েছে — অর্ডার এই লোকেশনেই যাবে।':'টেস্ট: জোনের বাইরে বেছে নেওয়া হয়েছে — এই অবস্থায় অর্ডার হবে না।')+'</span>':''}<br><br>
  <button class="gray" onclick="gps()">📍 আমার লোকেশন নিন</button>
  <button class="gray" onclick="testLoc(true)">টেস্ট: জোনের ভেতরে</button>
- <button class="gray" onclick="testLoc(false)">টেস্ট: জোনের বাইরে</button></div>`;
+ <button class="gray" onclick="testLoc(false)">টেস্ট: জোনের বাইরে</button> <button class="gray" onclick="refreshData()">🔄 রিফ্রেশ</button></div>`;
   const cats=['সব',...new Set(RESTS.map(r=>r.cat))];
   h+=`<div class="cats">${cats.map(c=>`<div class="cat ${CAT===c?'on':''}" onclick="CAT='${c}';render()">${c}</div>`).join('')}</div><h2>রেস্টুরেন্ট</h2>`;
   h+=RESTS.filter(r=>CAT==='সব'||r.cat===CAT).map(r=>`<div class="card" onclick="openRest('${r.id}')"><div class="flex"><div class="thumb">${r.emoji}</div><div><div class="rname">${r.name} ${r.open?'':'🔒 বন্ধ'}</div><div class="meta">⭐ ${r.rating} • ${r.time} • ডেলিভারি ফি ৳${r.fee}</div>${r.offer?`<span class="badge">${r.offer}</span>`:''}</div></div></div>`).join('');
@@ -190,7 +190,7 @@ async function fetchLive(id){const st=$('livest-'+escId(id));if(!st)return;
  }catch(e){st.innerHTML='📍 রাইডারের লোকেশন এখনো পাওয়া যায়নি'}}
 async function loadOrders(){const phone=localStorage.getItem('df_phone');const el=$('olist');if(!el)return;
  if(!phone){el.innerHTML='<div class="card">আগে অর্ডার করুন, তারপর এখানে দেখা যাবে।</div>';return}
- try{const j=await api('/api/orders?phone='+encodeURIComponent(phone));
+ try{const j=await api('/api/orders?phone='+encodeURIComponent(phone));if(window.dfMarkUpdated)dfMarkUpdated();
  const sig=j.orders.map(o=>o.id+':'+o.status+':'+(o.riderId||'')).join('|');
  if(sig===ORD_SIG&&el.querySelector('.card')){updateLiveMaps();
    if(CUST_ORDER&&!j.orders.some(o=>o.id===CUST_ORDER&&custActive(o)))stopCustShare(false);
@@ -206,7 +206,18 @@ async function loadOrders(){const phone=localStorage.getItem('df_phone');const e
  if(CUST_ORDER&&!j.orders.some(o=>o.id===CUST_ORDER&&custActive(o)))stopCustShare(false);
  if(CUST_AUTO&&LOC&&LOC.source==='gps'&&act&&!CUST_ORDER&&!CUST_SUPPRESS.has(act.id))startCustShare(act.id)}
  catch(e){el.innerHTML=`<div class="notice err">❌ ${e.message}</div>`}}
+let _DF_SIG='',_DF_BUSY=false;
+async function refreshData(){if(document.hidden||_DF_BUSY)return;_DF_BUSY=true;
+ try{const [z,r]=await Promise.all([api('/api/zones'),api('/api/restaurants')]);
+  const sig=JSON.stringify([z.zones,r.restaurants]);const changed=sig!==_DF_SIG;_DF_SIG=sig;
+  ZONE=z.zones;RESTS=r.restaurants;if(window.dfMarkUpdated)dfMarkUpdated();
+  if(changed&&(VIEW==='home'||VIEW==='menu'||VIEW==='settings')){
+   if(CUR){const nc=RESTS.find(x=>x.id===CUR.id);if(nc)CUR=nc}
+   const sy=window.scrollY;render();window.scrollTo(0,sy)}}
+ catch(e){}finally{_DF_BUSY=false}}
+window.__dfResume=()=>{refreshData();if(VIEW==='orders')loadOrders()};
 init();setInterval(()=>{if(VIEW==='orders'&&!document.hidden)loadOrders()},10000);
+setInterval(()=>{if(!document.hidden)refreshData()},15000);
 </script><div id="dftoast"></div><script>(function(){var t;window.dfToast=function(m){var e=document.getElementById('dftoast');e.textContent=m;e.classList.add('show');clearTimeout(t);t=setTimeout(function(){e.classList.remove('show')},3400)};window.alert=function(m){dfToast(String(m))}})();</script><div id="dfcartbar" onclick="nav('cart')"><span id="dfcartinfo"></span><span>কার্ট দেখুন →</span></div><script>setInterval(function(){try{var b=document.getElementById('dfcartbar');var items=Object.values(CART||{});var n=items.reduce(function(a,i){return a+i.qty},0);var total=items.reduce(function(a,i){return a+i.price*i.qty},0);if(n>0&&VIEW!=='cart'){b.style.display='flex';document.getElementById('dfcartinfo').textContent='🛒 '+n+'টি খাবার • ৳'+total}else b.style.display='none'}catch(e){}},500);</script>
 <script>
 /* DoorFast customer account */
@@ -238,4 +249,4 @@ function dfLogout(){DF_USER=null;DF_CTOKEN='';localStorage.removeItem('df_cust_u
 dfAcctBtn();
 setInterval(()=>{try{if(DF_USER){const n=$('cname'),p=$('cphone'),a=$('caddr');if(n&&!n.value)n.value=DF_USER.name||'';if(p&&!p.value)p.value=DF_USER.phone||'';if(a&&!a.value)a.value=DF_USER.address||''}}catch(e){}},700);
 </script>
-</body></html>
+<div id="dfauto">🔄 অটো রিফ্রেশ চালু</div><style>#dfauto{position:fixed;top:8px;right:8px;z-index:60;background:rgba(20,20,20,.72);color:#fff;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;pointer-events:none;font-family:system-ui,'Noto Sans Bengali',sans-serif}</style><script>window.dfMarkUpdated=function(){var e=document.getElementById('dfauto');if(e)e.textContent='🔄 অটো রিফ্রেশ চালু • শেষ আপডেট '+new Date().toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit',second:'2-digit'})};document.addEventListener('visibilitychange',function(){if(!document.hidden&&window.__dfResume)window.__dfResume()});window.addEventListener('focus',function(){if(window.__dfResume)window.__dfResume()});</script></body></html>
