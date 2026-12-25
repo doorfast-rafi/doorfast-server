@@ -30,11 +30,11 @@ function normalize(d){if(!d||!d.restaurants)return seed();
  d.orders=d.orders||[];d.riderLocations=d.riderLocations||{};return d}
 async function loadData(){
  if(KV_URL&&KV_TOKEN){try{const r=await fetch(KV_URL+'/get/doorfast-data',{headers:{Authorization:'Bearer '+KV_TOKEN}});
-   const j=await r.json();if(j&&j.result){data=normalize(JSON.parse(j.result));return}}catch(e){console.error('KV load',e)}}
+   const j=await r.json();if(j&&j.result){let v=JSON.parse(j.result);if(typeof v==='string')v=JSON.parse(v);data=normalize(v);return}}catch(e){console.error('KV load',e)}}
  try{data=normalize(JSON.parse(fs.readFileSync(DB,'utf8')))}catch(e){data=seed()}
 }
 async function save(){try{fs.writeFileSync(DB,JSON.stringify(data,null,2))}catch(e){console.error('save',e)}
- if(KV_URL&&KV_TOKEN){try{await fetch(KV_URL+'/set/doorfast-data',{method:'POST',headers:{Authorization:'Bearer '+KV_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(JSON.stringify(data))})}catch(e){console.error('KV save',e)}}}
+ if(KV_URL&&KV_TOKEN){try{await fetch(KV_URL+'/set/doorfast-data',{method:'POST',headers:{Authorization:'Bearer '+KV_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(data)})}catch(e){console.error('KV save',e)}}}
 const SECRET=process.env.TOKEN_SECRET||'doorfast-test-secret-change-me';
 function signToken(sess){const payload=Buffer.from(JSON.stringify({...sess,exp:Date.now()+7*24*3600*1000})).toString('base64url');
  const sig=crypto.createHmac('sha256',SECRET).update(payload).digest('base64url');return payload+'.'+sig}
