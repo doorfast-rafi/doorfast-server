@@ -35,9 +35,12 @@ small{color:#666}.row{border-top:1px solid #eee;padding:10px 0}
 <script>
 let token=localStorage.getItem('df_admin_token')||'',DATA=null;
 const $=id=>document.getElementById(id);
-async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json','x-token':token},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok)throw new Error(j.message||'সমস্যা');return j}
+async function api(p,m='GET',b){let last;for(let a=0;a<3;a++){try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),20000);
+const r=await fetch(p,{method:m,signal:ctl.signal,headers:{'Content-Type':'application/json','x-token':token},body:b?JSON.stringify(b):undefined});clearTimeout(t);
+const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.message||'সমস্যা');e.status=r.status;throw e}return j}
+catch(e){last=e;if(e.status&&e.status<500)throw e;if(a<2)await new Promise(r=>setTimeout(r,1500))}}throw new Error('সার্ভারে যুক্ত হওয়া যায়নি, আবার চেষ্টা করুন')}
 async function login(){try{const j=await api('/api/login','POST',{role:'admin',pin:$('pin').value});token=j.token;localStorage.setItem('df_admin_token',token);load()}catch(e){$('msg').textContent='❌ '+e.message}}
-async function load(){try{DATA=await api('/api/admin/overview');$('login').style.display='none';$('panel').style.display='block';render()}catch(e){$('login').style.display='block';$('panel').style.display='none'}}
+async function load(){try{DATA=await api('/api/admin/overview');$('login').style.display='none';$('panel').style.display='block';render()}catch(e){if(e.status===401){token='';localStorage.removeItem('df_admin_token')}$('login').style.display='block';$('panel').style.display='none';$('msg').textContent='❌ '+e.message}}
 function render(){const s=DATA.stats;
  $('stats').innerHTML=[['আজকের অর্ডার',s.todayOrders],['চলমান অর্ডার',s.pending],['মোট অর্ডার',s.totalOrders],['মোট বিক্রি','৳'+s.sales]].map(x=>`<div class="stat"><b>${x[1]}</b>${x[0]}</div>`).join('');
  $('zones').innerHTML=DATA.zones.map(z=>`<div class="row"><b>${z.name}</b> <span class="badge">${z.active?'সক্রিয় ✅':'বন্ধ'}</span><br><small>Center: ${z.lat}, ${z.lng} • Radius: ${z.radiusKm} km</small><br>
@@ -62,5 +65,5 @@ async function setStatus(id,status){await api('/api/admin/orders/'+id,'POST',{st
 async function addRest(){try{await api('/api/admin/restaurants','POST',{name:$('rname').value,pin:$('rpin').value,fee:$('rfee').value});load()}catch(e){alert(e.message)}}
 async function addRider(){try{await api('/api/admin/riders','POST',{name:$('dname').value,phone:$('dphone').value,pin:$('dpin').value});load()}catch(e){alert(e.message)}}
 async function changePin(){try{await api('/api/admin/pin','POST',{pin:$('newpin').value});alert('PIN বদলানো হয়েছে ✅')}catch(e){alert(e.message)}}
-if(token)load();
+if(token)load();setInterval(()=>{if(token&&!document.hidden&&$('panel').style.display!=='none')load()},15000);
 </script></body></html>

@@ -10,15 +10,23 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;box-shad
 .ok{background:#e8f7ee;border-color:#9ad7ae}.err{background:#ffecec;border-color:#ffb3b3}.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}.cat{background:#fff;border-radius:20px;padding:8px 14px;white-space:nowrap;cursor:pointer;font-weight:600}.cat.on{background:#e21b5a;color:#fff}
 .steps{font-size:14px;line-height:2}.hide{display:none}</style></head>
 <body><header><div class="logo">DoorFast 🛵</div><div class="tag">খাবার অর্ডার করুন, দরজায় পৌঁছে যাবে</div></header><main id="app"></main><nav><button data-v="home" onclick="nav('home')">🏠 হোম</button><button data-v="cart" onclick="nav('cart')">🛒 কার্ট<span id="cartbadge"></span></button><button data-v="orders" onclick="nav('orders')">🧾 অর্ডার</button><button data-v="settings" onclick="nav('settings')">⚙️ সেটিংস</button></nav><script>const $=id=>document.getElementById(id);
-let SERVER=(location.protocol.startsWith('http')?location.origin:(localStorage.getItem('df_server')||'http://10.0.2.2:3000'));
-async function api(p,m='GET',b,token){const r=await fetch(SERVER+p,{method:m,headers:{'Content-Type':'application/json',...(token?{'x-token':token}:{})},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('সার্ভার সমস্যা '+r.status));return j}
-function serverBox(){return `<div class="card"><b>⚙️ সার্ভার ঠিকানা</b><div class="meta">সার্ভার চালু থাকলে এখানে তার ঠিকানা দিন। যেমন: http://192.168.0.10:3000</div><input id="srv" value="${SERVER}"><button class="gray" onclick="saveServer()">সেভ করুন</button></div>`}
+let SERVER=(location.protocol.startsWith('http')?location.origin:'https://doorfast-server.vercel.app');
+async function api(p,m='GET',b,token){let lastErr;
+ for(let attempt=0;attempt<3;attempt++){try{
+  const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),20000);
+  const r=await fetch(SERVER+p,{method:m,signal:ctl.signal,headers:{'Content-Type':'application/json',...(token?{'x-token':token}:{})},body:b?JSON.stringify(b):undefined});
+  clearTimeout(timer);const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.message||('সার্ভার সমস্যা '+r.status));e.status=r.status;throw e}return j;
+ }catch(e){lastErr=e;if(e.status&&e.status<500)throw e;if(attempt<2)await new Promise(r=>setTimeout(r,1500*(attempt+1)))}}
+ throw new Error(lastErr&&lastErr.name==='AbortError'?'সার্ভার ধীরে চলছে, আবার চেষ্টা করুন':('সার্ভারে যুক্ত হওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।'))}
+function serverBox(){return `<div class="card"><b>⚙️ সার্ভার ঠিকানা</b><div class="meta">ঠিকানা বসানোই আছে।</div><input id="srv" value="${SERVER}"><button class="gray" onclick="saveServer()">সেভ করুন</button></div>`}
 function saveServer(){SERVER=$('srv').value.replace(/\/$/,'');localStorage.setItem('df_server',SERVER);alert('সার্ভার ঠিকানা সেভ হয়েছে ✅');location.reload()}
 
 let RESTS=[],ZONE=null,CART={},CUR=null,LOC=null,VIEW='home',CAT='সব';
 const FALLBACK=[{id:'r1',name:'হাজী বিরিয়ানি হাউস',emoji:'🍛',cat:'বিরিয়ানি',rating:4.8,time:'25-35 মিনিট',fee:40,offer:'২০% ছাড়',open:true,menu:[{id:'x1',name:'কাচ্চি বিরিয়ানি',price:320,emoji:'🍛',available:true},{id:'x2',name:'মোরগ পোলাও',price:280,emoji:'🍗',available:true}]}];
-async function init(){try{const z=await api('/api/zones');ZONE=z.zones;const r=await api('/api/restaurants');RESTS=r.restaurants;render()}
-catch(e){RESTS=FALLBACK;render('⚠️ সার্ভারে যুক্ত হওয়া যায়নি। নমুনা মেনু দেখানো হচ্ছে, অর্ডার করতে সার্ভার চালু করে নিচে ঠিকানা দিন।')}}
+async function init(){$('app').innerHTML='<div class="card">⏳ লোড হচ্ছে… সার্ভার চালু হতে একটু সময় লাগতে পারে।</div>';
+ try{const [z,r]=await Promise.all([api('/api/zones'),api('/api/restaurants')]);ZONE=z.zones;RESTS=r.restaurants;render()}
+catch(e){RESTS=FALLBACK;render('⚠️ সার্ভারে যুক্ত হওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন। <button class="gray" onclick="init()">🔄 আবার চেষ্টা</button>')}}
 function nav(v){VIEW=v;render()}
 function cartCount(){return Object.values(CART).reduce((a,b)=>a+b.qty,0)}
 function render(notice=''){let h=notice?`<div class="notice">${notice}</div>`:'';
@@ -39,7 +47,7 @@ function render(notice=''){let h=notice?`<div class="notice">${notice}</div>`:''
   if(items.length){const fee=CUR?CUR.fee:40;h+=`<div class="card">সাবটোটাল: ৳${sub}<br>ডেলিভারি ফি: ৳${fee}<br><b>সর্বমোট: ৳${sub+fee}</b> (ক্যাশ অন ডেলিভারি)</div>
   <div class="card"><h2>আপনার তথ্য</h2><input id="cname" placeholder="নাম" value="${localStorage.getItem('df_name')||''}"><input id="cphone" placeholder="মোবাইল নম্বর" value="${localStorage.getItem('df_phone')||''}"><textarea id="caddr" placeholder="ঠিকানা">${localStorage.getItem('df_addr')||''}</textarea>
   <div class="notice ${LOC?'ok':'err'}">📍 ${LOC?LOC.label:'লোকেশন দেওয়া হয়নি — হোম থেকে লোকেশন দিন'}</div>
-  <button style="width:100%" onclick="order()">অর্ডার করুন</button><div id="omsg"></div></div>`}
+  <button id="orderbtn" style="width:100%" onclick="order()">অর্ডার করুন</button><div id="omsg"></div></div>`}
  }
  if(VIEW==='orders'){h+=`<h2>🧾 আমার অর্ডার</h2><div id="olist">লোড হচ্ছে…</div>`;setTimeout(loadOrders,50)}
  if(VIEW==='settings'){h+=serverBox()+`<div class="card"><b>জোন:</b><br>${ZONE?ZONE.filter(z=>z.active).map(z=>`📍 ${z.name} (${z.radiusKm} km)`).join('<br>'):'সার্ভার থেকে জোন পাওয়া যায়নি'}</div>`}
@@ -48,19 +56,25 @@ function render(notice=''){let h=notice?`<div class="notice">${notice}</div>`:''
  $('cartbadge').textContent=cartCount()?` (${cartCount()})`:'';
 }
 function openRest(id){CUR=RESTS.find(r=>r.id===id);if(!CUR.open){alert('রেস্টুরেন্ট এখন বন্ধ আছে');return}VIEW='menu';render()}
-function add(id,d){const m=CUR.menu.find(x=>x.id===id);if(!CART[id])CART[id]={...m,qty:0,restaurantId:CUR.id};CART[id].qty+=d;if(CART[id].qty<=0)delete CART[id];render()}
+function add(id,d){const m=CUR.menu.find(x=>x.id===id);const other=Object.values(CART).find(i=>i.restaurantId!==CUR.id);
+ if(other&&d>0){if(!confirm('কার্টে অন্য রেস্টুরেন্টের খাবার আছে। কার্ট খালি করে এই রেস্টুরেন্ট থেকে নেবেন?'))return;CART={}}
+ if(!CART[id])CART[id]={...m,qty:0,restaurantId:CUR.id};CART[id].qty=Math.min(20,CART[id].qty+d);if(CART[id].qty<=0)delete CART[id];render()}
 function gps(){if(!navigator.geolocation){alert('এই ফোনে লোকেশন পাওয়া যাচ্ছে না, টেস্ট লোকেশন ব্যবহার করুন');return}
  navigator.geolocation.getCurrentPosition(p=>{LOC={lat:p.coords.latitude,lng:p.coords.longitude,label:p.coords.latitude.toFixed(4)+', '+p.coords.longitude.toFixed(4)};checkZone()},()=>alert('লোকেশন অনুমতি পাওয়া যায়নি। টেস্ট লোকেশন ব্যবহার করুন।'),{timeout:8000})}
 function testLoc(inside){const z=ZONE&&ZONE.find(x=>x.active);if(!z){alert('আগে সার্ভারে যুক্ত হোন');return}
  LOC=inside?{lat:z.lat,lng:z.lng,label:z.name+' (টেস্ট, জোনের ভেতরে)'}:{lat:z.lat+1,lng:z.lng+1,label:'জোনের বাইরে (টেস্ট)'};checkZone()}
 async function checkZone(){try{const j=await api('/api/zone-check','POST',LOC);alert(j.message)}catch(e){alert('❌ '+e.message)}render()}
-async function order(){try{if(!LOC)throw new Error('আগে লোকেশন দিন');
- const customer={name:$('cname').value,phone:$('cphone').value,address:$('caddr').value,lat:LOC.lat,lng:LOC.lng};
+async function order(){const btn=$('orderbtn');if(btn&&btn.disabled)return;try{if(!LOC)throw new Error('আগে হোম থেকে লোকেশন দিন');
+ const customer={name:$('cname').value.trim(),phone:$('cphone').value.trim(),address:$('caddr').value.trim(),lat:LOC.lat,lng:LOC.lng};
+ if(!customer.name)throw new Error('আপনার নাম দিন');
+ if(!/^[+0-9][0-9 -]{9,14}$/.test(customer.phone))throw new Error('সঠিক মোবাইল নম্বর দিন');
+ if(!customer.address)throw new Error('ঠিকানা দিন');
+ if(btn){btn.disabled=true;btn.textContent='⏳ অর্ডার পাঠানো হচ্ছে…'}
  localStorage.setItem('df_name',customer.name);localStorage.setItem('df_phone',customer.phone);localStorage.setItem('df_addr',customer.address);
  const items=Object.values(CART).map(i=>({id:i.id,qty:i.qty}));
- const j=await api('/api/orders','POST',{customer,restaurantId:CUR.id,items});
+ const rid=Object.values(CART)[0]?.restaurantId||CUR?.id;const j=await api('/api/orders','POST',{customer,restaurantId:rid,items});
  CART={};alert('🎉 অর্ডার সফল! অর্ডার নম্বর #'+j.order.id);VIEW='orders';render();
- }catch(e){$('omsg').innerHTML=`<div class="notice err">❌ ${e.message}</div>`}}
+ }catch(e){if(btn){btn.disabled=false;btn.textContent='অর্ডার করুন'}const m=$('omsg');if(m)m.innerHTML=`<div class="notice err">❌ ${e.message}</div>`;else alert(e.message)}}
 async function loadOrders(){const phone=localStorage.getItem('df_phone');const el=$('olist');if(!el)return;
  if(!phone){el.innerHTML='<div class="card">আগে অর্ডার করুন, তারপর এখানে দেখা যাবে।</div>';return}
  try{const j=await api('/api/orders?phone='+encodeURIComponent(phone));
