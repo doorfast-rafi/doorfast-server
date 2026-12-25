@@ -71,7 +71,7 @@ const handler=async(req,res)=>{
  try{
   if(p.startsWith('/api/'))await loadData();
   if(p==='/'||p==='/admin'){const f=path.join(__dirname,p==='/admin'?'admin.html':'website.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(f))}
-  if(p==='/api/health')return send(res,200,{ok:true,app:'DoorFast',time:new Date().toISOString()});
+  if(p==='/api/health'){let kv='off';if(KV_URL&&KV_TOKEN){try{const r=await fetch(KV_URL+'/set/doorfast-health',{method:'POST',headers:{Authorization:'Bearer '+KV_TOKEN},body:JSON.stringify('ok')});kv='set:'+r.status+':'+(await r.text()).slice(0,80)}catch(e){kv='err:'+e.message}}return send(res,200,{ok:true,app:'DoorFast',kv,time:new Date().toISOString()})}
   if(p==='/api/zones')return send(res,200,{zones:data.zones});
   if(p==='/api/zone-check'&&req.method==='POST'){const b=await body(req);
     if(b.source==='test'){const tz=data.zones.find(x=>x.active&&x.id===b.zoneId)||data.zones.find(x=>x.active);if(tz){b.lat=tz.lat;b.lng=tz.lng}}
