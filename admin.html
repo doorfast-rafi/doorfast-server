@@ -126,4 +126,80 @@ async function addRider(){try{await api('/api/admin/riders','POST',{name:$('dnam
 async function changePin(){try{await api('/api/admin/pin','POST',{pin:$('newpin').value});alert('PIN বদলানো হয়েছে ✅')}catch(e){alert(e.message)}}
 window.__dfResume=()=>{if(token&&$('panel').style.display!=='none')load()};
 if(token)load();setInterval(()=>{if(token&&!document.hidden&&$('panel').style.display!=='none')load()},15000);
-</script><div id="dftoast"></div><script>(function(){var t;window.dfToast=function(m){var e=document.getElementById('dftoast');e.textContent=m;e.classList.add('show');clearTimeout(t);t=setTimeout(function(){e.classList.remove('show')},3400)};window.alert=function(m){dfToast(String(m))}})();</script><div id="dfauto">🔄 অটো রিফ্রেশ চালু</div><style>#dfauto{position:fixed;top:8px;right:8px;z-index:60;background:rgba(20,20,20,.72);color:#fff;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;pointer-events:none;font-family:system-ui,'Noto Sans Bengali',sans-serif}</style><script>window.dfMarkUpdated=function(){var e=document.getElementById('dfauto');if(e)e.textContent='🔄 অটো রিফ্রেশ চালু • শেষ আপডেট '+new Date().toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit',second:'2-digit'})};document.addEventListener('visibilitychange',function(){if(!document.hidden&&window.__dfResume)window.__dfResume()});window.addEventListener('focus',function(){if(window.__dfResume)window.__dfResume()});</script></body></html>
+</script><div id="dftoast"></div><script>(function(){var t;window.dfToast=function(m){var e=document.getElementById('dftoast');e.textContent=m;e.classList.add('show');clearTimeout(t);t=setTimeout(function(){e.classList.remove('show')},3400)};window.alert=function(m){dfToast(String(m))}})();</script><div id="dfauto">🔄 অটো রিফ্রেশ চালু</div><style>#dfauto{position:fixed;top:8px;right:8px;z-index:60;background:rgba(20,20,20,.72);color:#fff;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;pointer-events:none;font-family:system-ui,'Noto Sans Bengali',sans-serif}</style><script>window.dfMarkUpdated=function(){var e=document.getElementById('dfauto');if(e)e.textContent='🔄 অটো রিফ্রেশ চালু • শেষ আপডেট '+new Date().toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit',second:'2-digit'})};document.addEventListener('visibilitychange',function(){if(!document.hidden&&window.__dfResume)window.__dfResume()});window.addEventListener('focus',function(){if(window.__dfResume)window.__dfResume()});</script>
+<style>
+#dfbell{position:fixed;top:14px;right:14px;z-index:1001;width:48px;height:48px;border-radius:50%;border:none;background:rgba(255,255,255,.96);font-size:23px;box-shadow:0 4px 18px rgba(0,0,0,.28);cursor:pointer;padding:0}
+#dfbell .bdg{position:absolute;top:-3px;right:-3px;background:#e21b5a;color:#fff;font-size:12px;font-weight:800;min-width:21px;height:21px;line-height:21px;border-radius:11px;padding:0 5px;display:none}
+#dfnpanel{position:fixed;inset:0;z-index:1002;background:rgba(20,8,14,.55);display:none}
+#dfnsheet{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:18px 16px 28px;max-width:720px;margin:auto}
+#dfnsheet h3{font-size:19px;margin-bottom:4px}
+.dfnitem{padding:13px 12px;border:1px solid #f0e2e8;border-radius:16px;margin-top:10px;cursor:pointer;background:#fff}
+.dfnitem.unread{background:#fff0f4;border-color:#f6b8cd}
+.dfnitem b{font-size:15.5px}.dfnitem p{font-size:14px;color:#444;margin-top:3px;line-height:1.5}
+.dfnitem small{color:#999;font-size:12.5px}
+.dfnrow{display:flex;gap:8px;margin-top:12px}.dfnrow button{flex:1}
+</style>
+<button id="dfbell" aria-label="নোটিফিকেশন" onclick="dfNotifOpen()">🔔<span class="bdg" id="dfnbdg"></span></button>
+<div id="dfnpanel" onclick="if(event.target===this)dfNotifClose()"><div id="dfnsheet">
+<h3>🔔 নোটিফিকেশন</h3><div style="color:#777;font-size:13.5px">অর্ডারের সব খবর এখানে আসবে</div>
+<div class="dfnrow"><button onclick="dfNotifEnable()">🔔 নোটিফিকেশন চালু করুন</button><button class="gray" onclick="dfNotifReadAll()">সব পড়া হয়েছে</button></div>
+<div id="dfnlist"><p style="color:#888;margin-top:16px">লোড হচ্ছে…</p></div>
+</div></div>
+<script>
+(function(){
+var ROLE='admin',seen=null,items=[],actx=null;
+function tok(){try{return (typeof token!=='undefined'?token:'')}catch(e){return ''}}
+function base(){try{return ''}catch(e){return ''}}
+function phone(){try{return ''}catch(e){return ''}}
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function ago(t){var s=Math.max(0,(Date.now()-new Date(t).getTime())/1000);
+ if(s<60)return 'এইমাত্র';if(s<3600)return Math.floor(s/60)+' মিনিট আগে';
+ if(s<86400)return Math.floor(s/3600)+' ঘণ্টা আগে';return Math.floor(s/86400)+' দিন আগে'}
+function ding(){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();
+ if(actx.state==='suspended')actx.resume();
+ [880,1174].forEach(function(f,i){var o=actx.createOscillator(),g=actx.createGain();
+  o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.18,actx.currentTime+i*.16);
+  g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+i*.16+.35);
+  o.connect(g);g.connect(actx.destination);o.start(actx.currentTime+i*.16);o.stop(actx.currentTime+i*.16+.4)})}catch(e){}
+ try{if(navigator.vibrate)navigator.vibrate([120,60,120])}catch(e){}}
+function req(p,m,b){var h={'Content-Type':'application/json'};var t=tok();if(t)h['x-token']=t;
+ return fetch(base()+p,{method:m||'GET',headers:h,body:b?JSON.stringify(b):undefined})
+  .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.message||r.status);return j})})}
+function render(){var un=items.filter(function(n){return !n.read}).length;
+ var b=document.getElementById('dfnbdg');b.textContent=un>99?'99+':un;b.style.display=un?'block':'none';
+ var el=document.getElementById('dfnlist');if(!el)return;
+ el.innerHTML=items.length?items.map(function(n){
+  return '<div class="dfnitem'+(n.read?'':' unread')+'" onclick="dfNotifTap(\''+n.id+'\',\''+(n.orderId||'')+'\')"><b>'+esc(n.title)+'</b><p>'+esc(n.body)+'</p><small>'+ago(n.createdAt)+(n.orderId?' • অর্ডার #'+esc(n.orderId):'')+'</small></div>'}).join('')
+  :'<p style="color:#888;margin-top:16px">এখনো কোনো নোটিফিকেশন নেই।</p>'}
+function poll(){if(document.hidden)return;
+ if(!tok()&&!phone()){items=[];render();return}
+ req('/api/notifications'+(phone()&&!tok()?'?phone='+encodeURIComponent(phone()):''))
+ .then(function(j){var fresh=(j.notifications||[]);
+  if(seen!==null){var nw=fresh.filter(function(n){return !seen[n.id]&&!n.read});
+   if(nw.length){ding();if(window.dfToast)dfToast(nw[0].title+' — '+nw[0].body);
+    try{if('Notification' in window&&Notification.permission==='granted')
+     new Notification(nw[0].title,{body:nw[0].body})}catch(e){}}}
+  seen={};fresh.forEach(function(n){seen[n.id]=1});items=fresh;render()})
+ .catch(function(){})}
+window.dfNotifOpen=function(){document.getElementById('dfnpanel').style.display='block';poll()};
+window.dfNotifClose=function(){document.getElementById('dfnpanel').style.display='none'};
+window.dfNotifEnable=function(){ding();
+ try{if('Notification' in window&&Notification.permission==='default')
+  Notification.requestPermission().then(function(p){
+   if(window.dfToast)dfToast(p==='granted'?'🔔 নোটিফিকেশন চালু হয়েছে':'অ্যাপের ভেতরে নোটিফিকেশন আসবে 🔔')});
+  else if(window.dfToast)dfToast('🔔 নোটিফিকেশন চালু আছে')}catch(e){
+  if(window.dfToast)dfToast('অ্যাপের ভেতরে নোটিফিকেশন আসবে 🔔')}};
+window.dfNotifReadAll=function(){req('/api/notifications/read','POST',{all:true,phone:phone()})
+ .then(function(){items.forEach(function(n){n.read=true});render()}).catch(function(){})};
+window.dfNotifTap=function(id,orderId){
+ req('/api/notifications/read','POST',{id:id,phone:phone()}).catch(function(){});
+ items.forEach(function(n){if(n.id===id)n.read=true});render();dfNotifClose();
+ try{load()}catch(e){}
+ if(orderId)setTimeout(function(){var els=document.querySelectorAll('.card,main *');
+  for(var i=0;i<els.length;i++){if(els[i].children.length<8&&els[i].textContent&&els[i].textContent.indexOf(orderId)>-1){
+   els[i].scrollIntoView({behavior:'smooth',block:'center'});break}}},700)};
+poll();setInterval(poll,12000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
+})();
+</script>
+</body></html>
