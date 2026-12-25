@@ -49,12 +49,13 @@ function render(){const s=DATA.stats;
  <button class="gray" onclick="toggleZone('${z.id}',${!z.active})">${z.active?'বন্ধ করুন':'চালু করুন'}</button>
  <button class="gray" onclick="delZone('${z.id}')">🗑️ মুছুন</button></div>`).join('')||'কোনো জোন নেই';
  $('orders').innerHTML=DATA.orders.map(o=>`<div class="row"><b>#${o.id}</b> <span class="badge">${o.statusBn}</span> ৳${o.total}<br>
- <small>${o.restaurantName} • ${o.customer.name} • ${o.customer.phone}<br>${o.customer.address} • জোন: ${o.zoneName||'-'}<br>${o.items.map(i=>i.name+' ×'+i.qty).join(', ')}<br>রাইডার: ${o.riderName||'নিয়োগ হয়নি'} • ${new Date(o.createdAt).toLocaleString()}</small><br>
+ <small>${o.restaurantName} • ${o.customer.name} • ${o.customer.phone}<br>${o.customer.address} • জোন: ${o.zoneName||'-'}<br>${o.items.map(i=>i.name+' ×'+i.qty).join(', ')}<br>রাইডার: ${o.riderName||'নিয়োগ হয়নি'}${o.riderLocation?` • <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${o.riderLocation.lat},${o.riderLocation.lng}">📍 লাইভ লোকেশন</a>`:''} • ${new Date(o.createdAt).toLocaleString()}</small><br>
  <select id="rd-${o.id}">${DATA.riders.map(r=>`<option value="${r.id}">${r.name}</option>`).join('')}</select>
  <button class="green" onclick="assign('${o.id}')">রাইডার নিয়োগ</button>
  <button class="gray" onclick="setStatus('${o.id}','cancelled')">বাতিল</button></div>`).join('')||'এখনো অর্ডার নেই';
  $('rests').innerHTML=DATA.restaurants.map(r=>`<div class="row">${r.emoji} <b>${r.name}</b> <span class="badge">${r.open?'খোলা':'বন্ধ'}</span> <small>ডেলিভারি ফি ৳${r.fee} • মেনু ${r.menu.length}টি</small></div>`).join('');
- $('riders').innerHTML=DATA.riders.map(r=>`<div class="row">🛵 <b>${r.name}</b> <small>${r.phone||''}</small></div>`).join('');
+ $('riders').innerHTML=DATA.riders.map(r=>{const l=(DATA.riderLocations||[]).find(x=>x.riderId===r.id);
+  return `<div class="row">🛵 <b>${r.name}</b> <small>${r.phone||''}</small><br>${l?`<small>📍 লাইভ লোকেশন: <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${l.lat},${l.lng}">Google Maps-এ দেখুন</a> • ${l.fresh?'এখন চালু আছে 🟢':'পুরনো লোকেশন'} • শেষ আপডেট ${new Date(l.updatedAt).toLocaleTimeString()}</small>`:'<small>📍 লোকেশন এখনো পাওয়া যায়নি</small>'}</div>`}).join('');
 }
 async function addZone(){try{await api('/api/admin/zones','POST',{name:$('zname').value,lat:$('zlat').value,lng:$('zlng').value,radiusKm:$('zrad').value});alert('জোন যোগ হয়েছে ✅');load()}catch(e){alert(e.message)}}
 async function editZone(id){try{await api('/api/admin/zones/'+id,'PUT',{name:$('zn-'+id).value,lat:$('zla-'+id).value,lng:$('zln-'+id).value,radiusKm:$('zr-'+id).value});load()}catch(e){alert(e.message)}}

@@ -17,7 +17,8 @@ function seed(){return{
   {id:'r8',name:'চাইনিজ চুলা',emoji:'🍜',cat:'চাইনিজ',rating:4.4,time:'30-40 মিনিট',fee:55,offer:'',open:true,pin:'1111',menu:menu([['চিকেন ফ্রাইড রাইস',240,'🍚'],['চাউমিন',220,'🍜'],['সুইট অ্যান্ড সাওয়ার চিকেন',300,'🍗'],['থাই স্যুপ',200,'🍲'],['স্প্রিং রোল',150,'🌯']],'r8')}
  ],
  riders:[{id:'d1',name:'রাইডার রহিম',phone:'01700000001',pin:'2222',active:true},{id:'d2',name:'রাইডার করিম',phone:'01700000002',pin:'3333',active:true}],
- orders:[]
+ orders:[],
+ riderLocations:{}
 }}
 let data=seed();
 const KV_URL=process.env.KV_REST_API_URL||process.env.UPSTASH_REDIS_REST_URL||'';
@@ -26,7 +27,7 @@ function normalize(d){if(!d||!d.restaurants)return seed();
  d.restaurants.forEach(r=>{(r.menu||[]).forEach((m,i)=>{m.id=r.id+'m'+(i+1)})});
  if(!d.zones||!d.zones.length)d.zones=seed().zones;
  d.zones=d.zones.filter(z=>!z.name.includes('মিরপুর'));if(!d.zones.some(z=>z.name==='উত্তরা, ঢাকা'))d.zones.push({id:'z2',name:'উত্তরা, ঢাকা',lat:23.8759,lng:90.3795,radiusKm:5,active:true});
- d.orders=d.orders||[];return d}
+ d.orders=d.orders||[];d.riderLocations=d.riderLocations||{};return d}
 async function loadData(){
  if(KV_URL&&KV_TOKEN){try{const r=await fetch(KV_URL+'/get/doorfast-data',{headers:{Authorization:'Bearer '+KV_TOKEN}});
    const j=await r.json();if(j&&j.result){data=normalize(JSON.parse(j.result));return}}catch(e){console.error('KV load',e)}}
@@ -54,7 +55,10 @@ function send(res,code,obj){const b=JSON.stringify(obj);res.writeHead(code,{'Con
 function body(req){return new Promise(r=>{let s='';req.on('data',c=>{s+=c;if(s.length>200000)req.destroy()});req.on('end',()=>{try{r(JSON.parse(s||'{}'))}catch(e){r({})}})})}
 function auth(req){return verifyToken(req.headers['x-token'])}
 const STATUS_BN={new:'নতুন অর্ডার',accepted:'Vendor গ্রহণ করেছে',preparing:'তৈরি হচ্ছে',ready:'তৈরি — রাইডারের অপেক্ষায়',rider_assigned:'রাইডার নিয়োগ হয়েছে',delivering:'ডেলিভারি চলছে',delivered:'পৌঁছে গেছে',rejected:'Vendor বাতিল করেছে',cancelled:'বাতিল'};
-function pubOrder(o){return{...o,statusBn:STATUS_BN[o.status]||o.status}}
+function freshLoc(riderId){const l=riderId&&data.riderLocations?data.riderLocations[riderId]:null;
+ if(!l)return null;const age=Date.now()-new Date(l.updatedAt).getTime();
+ return {...l,ageSeconds:Math.max(0,Math.round(age/1000)),fresh:age<5*60*1000}}
+function pubOrder(o){const l=freshLoc(o.riderId);return{...o,statusBn:STATUS_BN[o.status]||o.status,riderLocation:(l&&l.fresh)?l:null}}
 function pubRest(r){const{pin,...x}=r;return x}
 
 const handler=async(req,res)=>{
@@ -91,6 +95,18 @@ const handler=async(req,res)=>{
   if(p==='/api/orders'&&req.method==='GET'){const phone=u.searchParams.get('phone'),id=u.searchParams.get('id');
     let list=data.orders;if(id)list=list.filter(o=>o.id===id);if(phone)list=list.filter(o=>o.customer.phone===phone);
     return send(res,200,{orders:list.map(pubOrder)})}
+  if((p==='/api/order-location'||/^\/api\/orders\/[^/]+\/location$/.test(p))&&req.method==='GET'){
+    const id=u.searchParams.get('id')||decodeURIComponent(p.split('/')[3]||'');
+    const o=data.orders.find(x=>x.id===id);
+    if(!o)return send(res,404,{ok:false,location:null,message:'অর্ডার পাওয়া যায়নি'});
+    const zone=data.zones.find(z=>z.id===o.zoneId);
+    const base={ok:true,orderId:o.id,status:o.status,statusBn:STATUS_BN[o.status]||o.status,riderName:o.riderName||null,
+      customer:(o.customer&&o.customer.lat!=null)?{lat:+o.customer.lat,lng:+o.customer.lng}:null,
+      zone:zone?{name:zone.name,lat:zone.lat,lng:zone.lng,radiusKm:zone.radiusKm}:null};
+    if(!o.riderId)return send(res,200,{...base,location:null,message:'রাইডার এখনো নিয়োগ হয়নি, তাই লাইভ লোকেশন নেই।'});
+    const l=freshLoc(o.riderId);
+    if(!l||!l.fresh)return send(res,200,{...base,location:null,message:'রাইডারের লোকেশন এখনো পাওয়া যায়নি। রাইডার অ্যাপ খোলা থাকলে একটু পর দেখা যাবে।'});
+    return send(res,200,{...base,location:l,message:'রাইডারের লাইভ লোকেশন দেখানো হচ্ছে 🛵'})}
   // vendor
   if(p.startsWith('/api/vendor/')){const s=auth(req);if(!s||s.role!=='vendor')return send(res,401,{ok:false,message:'লগইন করুন'});
     const r=data.restaurants.find(x=>x.id===s.id);
@@ -107,6 +123,16 @@ const handler=async(req,res)=>{
   }
   // rider
   if(p.startsWith('/api/rider/')){const s=auth(req);if(!s||s.role!=='rider')return send(res,401,{ok:false,message:'লগইন করুন'});
+    if(p==='/api/rider/location'&&req.method==='POST'){const b=await body(req);
+      const lat=+b.lat,lng=+b.lng;
+      if(isNaN(lat)||isNaN(lng)||lat<-90||lat>90||lng<-180||lng>180)return send(res,400,{ok:false,message:'সঠিক লোকেশন পাওয়া যায়নি'});
+      let orderId=b.orderId||null;
+      if(orderId){const o=data.orders.find(x=>x.id===orderId);if(!o||o.riderId!==s.id)orderId=null}
+      if(!orderId){const act=data.orders.find(x=>x.riderId===s.id&&['rider_assigned','delivering'].includes(x.status));orderId=act?act.id:null}
+      data.riderLocations=data.riderLocations||{};
+      const loc={riderId:s.id,riderName:s.name,lat,lng,orderId,updatedAt:new Date().toISOString()};
+      data.riderLocations[s.id]=loc;save();
+      return send(res,200,{ok:true,location:loc,message:'লাইভ লোকেশন পাঠানো হয়েছে 📍'})}
     if(p==='/api/rider/orders'){const today=new Date().toDateString();
       const mine=data.orders.filter(o=>o.riderId===s.id);
       const earn=mine.filter(o=>o.status==='delivered'&&new Date(o.createdAt).toDateString()===today).reduce((a,o)=>a+o.deliveryFee,0);
@@ -122,7 +148,7 @@ const handler=async(req,res)=>{
   if(p.startsWith('/api/admin/')){const s=auth(req);if(!s||s.role!=='admin')return send(res,401,{ok:false,message:'এডমিন লগইন করুন'});
     if(p==='/api/admin/overview'){const today=new Date().toDateString();
       return send(res,200,{zones:data.zones,restaurants:data.restaurants.map(pubRest),riders:data.riders.map(({pin,...x})=>x),
-        orders:data.orders.map(pubOrder),
+        orders:data.orders.map(pubOrder),riderLocations:data.riders.map(r=>freshLoc(r.id)).filter(Boolean),
         stats:{totalOrders:data.orders.length,todayOrders:data.orders.filter(o=>new Date(o.createdAt).toDateString()===today).length,
         pending:data.orders.filter(o=>!['delivered','rejected','cancelled'].includes(o.status)).length,
         sales:data.orders.filter(o=>o.status==='delivered').reduce((a,o)=>a+o.total,0)}})}
