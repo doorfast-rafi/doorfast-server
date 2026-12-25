@@ -19,6 +19,7 @@ function seed(){return{
  riders:[{id:'d1',name:'রাইডার রহিম',phone:'01700000001',pin:'2222',active:true},{id:'d2',name:'রাইডার করিম',phone:'01700000002',pin:'3333',active:true}],
  orders:[],
  notifications:[],
+ pushTokens:[],
  otps:[],
  riderLocations:{}
 }}
@@ -29,15 +30,16 @@ function normalize(d){if(!d||!d.restaurants)return seed();
  d.restaurants.forEach(r=>{(r.menu||[]).forEach((m,i)=>{if(!m.id)m.id=r.id+'m'+(i+1)})});
  if(!d.zones||!d.zones.length)d.zones=seed().zones;
  d.zones=d.zones.filter(z=>!z.name.includes('মিরপুর')&&!z.name.includes('উত্তরা'));if(!d.zones.some(z=>z.id==='z-jeddah'))d.zones=[{id:'z-jeddah',name:'জেদ্দা, সৌদি আরব',lat:21.3161654,lng:39.2474133,radiusKm:5,active:true},...d.zones.filter(z=>z.name.includes('জেদ্দা')?false:true)];d.zones.forEach(z=>{if(z.id==='z-jeddah'){z.name='জেদ্দা, সৌদি আরব';z.lat=21.3161654;z.lng=39.2474133;z.radiusKm=5;z.active=true}});
- d.orders=d.orders||[];d.notifications=d.notifications||[];d.otps=d.otps||[];d.riderLocations=d.riderLocations||{};d.users=d.users||[];d.adminUser=d.adminUser||'admin';d.adminPv=d.adminPv||0;
- d.restaurants.forEach((r,i)=>{if(!r.phone)r.phone='0171000000'+(i+1);r.pv=r.pv||0});
- d.riders.forEach(r=>{r.pv=r.pv||0});return d}
+ d.orders=d.orders||[];d.notifications=d.notifications||[];d.pushTokens=d.pushTokens||[];d.otps=d.otps||[];d.riderLocations=d.riderLocations||{};d.users=d.users||[];d.adminUser=d.adminUser||'admin';d.adminPv=d.adminPv||0;
+ d.restaurants.forEach((r,i)=>{if(!r.phone)r.phone='0171000000'+(i+1);r.email=r.email||'';r.pv=r.pv||0});
+ d.riders.forEach(r=>{r.email=r.email||'';r.pv=r.pv||0});(d.users||[]).forEach(u=>{u.email=u.email||''});return d}
 async function loadData(){
  if(KV_URL&&KV_TOKEN){try{const r=await fetch(KV_URL+'/get/doorfast-data',{headers:{Authorization:'Bearer '+KV_TOKEN}});
    const j=await r.json();if(j&&j.result){let v=JSON.parse(j.result);if(typeof v==='string')v=JSON.parse(v);data=normalize(v);return}}catch(e){console.error('KV load',e)}}
  try{data=normalize(JSON.parse(fs.readFileSync(DB,'utf8')))}catch(e){data=seed()}
 }
-async function save(){try{fs.writeFileSync(DB,JSON.stringify(data,null,2))}catch(e){console.error('save',e)}
+async function save(){if(pendingPush.length){const pp=pendingPush.splice(0);try{await Promise.race([Promise.allSettled(pp),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
+ try{fs.writeFileSync(DB,JSON.stringify(data,null,2))}catch(e){console.error('save',e)}
  if(KV_URL&&KV_TOKEN){try{await fetch(KV_URL+'/set/doorfast-data',{method:'POST',headers:{Authorization:'Bearer '+KV_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(data)})}catch(e){console.error('KV save',e)}}}
 const SECRET=process.env.TOKEN_SECRET||'doorfast-test-secret-change-me';
 function signToken(sess){const payload=Buffer.from(JSON.stringify({...sess,exp:Date.now()+7*24*3600*1000})).toString('base64url');
@@ -75,7 +77,8 @@ function pubRest(r){const{pin,passHash,salt,pv,...x}=r;return x}
 function notify(toRole,toId,title,body,orderId,toPhone){
  data.notifications=data.notifications||[];
  data.notifications.unshift({id:'n'+Date.now()+Math.floor(Math.random()*100000),toRole,toId:String(toId||''),toPhone:toPhone?normPhone(toPhone):null,title,body,orderId:orderId||null,read:false,createdAt:new Date().toISOString()});
- if(data.notifications.length>1000)data.notifications=data.notifications.slice(0,1000)}
+ if(data.notifications.length>1000)data.notifications=data.notifications.slice(0,1000);
+ try{pendingPush.push(sendPush(toRole,String(toId||''),toPhone,title,body,orderId).catch(e=>console.error('push',e.message)))}catch(e){}}
 function notifyCustomer(o,title,body){notify('customer',o.customerId||normPhone(o.customer&&o.customer.phone),title,body,o.id,o.customer&&o.customer.phone)}
 function notifyVendor(o,title,body){notify('vendor',o.restaurantId,title,body,o.id)}
 function notifyAdmin(o,title,body){notify('admin','admin',title,body,o&&o.id)}
@@ -110,14 +113,169 @@ function notifMatcher(req,guestPhone){
  return null}
 
 
+// ---- FCM পুশ নোটিফিকেশন (অ্যাপ বন্ধ থাকলেও) ----
+// FIREBASE_SERVICE_ACCOUNT_JSON env-এ service account JSON (পুরো JSON লেখা) দিতে হবে; না থাকলে পুশ বন্ধ, বাকি সব চলবে।
+const FIREBASE_PROJECT_ID=process.env.FIREBASE_PROJECT_ID||'doorfast-6dc17';
+let pendingPush=[],fcmAccess={token:null,exp:0},fcmSA=null,fcmSA_tried=false;
+function firebaseSA(){if(fcmSA_tried)return fcmSA;fcmSA_tried=true;
+ try{const raw=process.env.FIREBASE_SERVICE_ACCOUNT_JSON||'';if(raw)fcmSA=JSON.parse(raw)}catch(e){console.error('FIREBASE_SERVICE_ACCOUNT_JSON parse',e.message)}
+ return fcmSA}
+function b64url(x){return Buffer.from(x).toString('base64url')}
+async function fcmToken(){
+ const sa=firebaseSA();if(!sa||!sa.client_email||!sa.private_key)return null;
+ if(fcmAccess.token&&fcmAccess.exp>Date.now()+60000)return fcmAccess.token;
+ const now=Math.floor(Date.now()/1000);
+ const head=b64url(JSON.stringify({alg:'RS256',typ:'JWT'}));
+ const claim=b64url(JSON.stringify({iss:sa.client_email,scope:'https://www.googleapis.com/auth/firebase.messaging',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600}));
+ const sig=crypto.sign('RSA-SHA256',Buffer.from(head+'.'+claim),sa.private_key).toString('base64url');
+ const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+  body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:head+'.'+claim+'.'+sig})});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok||!j.access_token)throw new Error('FCM oauth '+(j.error||r.status));
+ fcmAccess={token:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000};return fcmAccess.token}
+function pushTargets(toRole,toId,toPhone){
+ const ph=toPhone?normPhoneIntl(toPhone):'';
+ return (data.pushTokens||[]).filter(t=>t.role===toRole&&(String(t.toId||'')===String(toId||'')||(ph&&t.phone&&normPhoneIntl(t.phone)===ph)))}
+async function sendPush(toRole,toId,toPhone,title,body,orderId){
+ const targets=pushTargets(toRole,toId,toPhone);
+ if(!targets.length)return{sent:0,reason:'no-tokens'};
+ const at=await fcmToken();if(!at)return{sent:0,reason:'no-service-account'};
+ const pid=(firebaseSA()&&firebaseSA().project_id)||FIREBASE_PROJECT_ID;
+ let sent=0;const dead=[];
+ await Promise.all(targets.map(async t=>{
+  try{const r=await fetch('https://fcm.googleapis.com/v1/projects/'+pid+'/messages:send',{method:'POST',
+    headers:{Authorization:'Bearer '+at,'Content-Type':'application/json'},
+    body:JSON.stringify({message:{token:t.token,
+      notification:{title:String(title||'DoorFast'),body:String(body||'')},
+      data:{orderId:String(orderId||''),role:String(toRole||'')},
+      android:{priority:'HIGH',notification:{channel_id:'doorfast_orders',sound:'default',default_vibrate_timings:true}}}})});
+   if(r.ok){sent++;return}
+   const j=await r.json().catch(()=>({}));const code=((j.error&&j.error.details)||[]).map(d=>d.errorCode).join(',')+' '+(j.error&&j.error.status||'');
+   if(r.status===404||/UNREGISTERED|INVALID_ARGUMENT/.test(code))dead.push(t.token);
+   else console.error('FCM send',r.status,code);
+  }catch(e){console.error('FCM send',e.message)}}));
+ if(dead.length)data.pushTokens=(data.pushTokens||[]).filter(t=>!dead.includes(t.token));
+ return{sent,pruned:dead.length}}
+// ---- Firebase Phone Auth ID token যাচাই ----
+let fbKeys={keys:null,exp:0};
+async function firebasePublicKeys(){
+ if(fbKeys.keys&&fbKeys.exp>Date.now())return fbKeys.keys;
+ const r=await fetch('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com');
+ if(!r.ok)throw new Error('Firebase keys '+r.status);
+ const keys=await r.json();
+ const cc=r.headers.get('cache-control')||'';const m=cc.match(/max-age=(\d+)/);
+ fbKeys={keys,exp:Date.now()+(m?+m[1]*1000:3600000)};return keys}
+async function verifyFirebaseIdToken(idToken){
+ const parts=String(idToken||'').split('.');if(parts.length!==3)throw new Error('ভুল টোকেন');
+ const head=JSON.parse(Buffer.from(parts[0],'base64url').toString());
+ const claim=JSON.parse(Buffer.from(parts[1],'base64url').toString());
+ if(head.alg!=='RS256'||!head.kid)throw new Error('ভুল টোকেন');
+ const keys=await firebasePublicKeys();const cert=keys[head.kid];
+ if(!cert)throw new Error('ভুল টোকেন');
+ const ok=crypto.verify('RSA-SHA256',Buffer.from(parts[0]+'.'+parts[1]),cert,Buffer.from(parts[2],'base64url'));
+ if(!ok)throw new Error('টোকেন যাচাই ব্যর্থ');
+ const now=Math.floor(Date.now()/1000);
+ if(claim.aud!==FIREBASE_PROJECT_ID)throw new Error('ভুল প্রজেক্টের টোকেন');
+ if(claim.iss!=='https://securetoken.google.com/'+FIREBASE_PROJECT_ID)throw new Error('ভুল টোকেন উৎস');
+ if(!claim.exp||claim.exp<now||!claim.iat||claim.iat>now+300)throw new Error('টোকেনের সময় শেষ');
+ if(!claim.phone_number)throw new Error('টোকেনে মোবাইল নম্বর নেই');
+ return claim}
+function loginByPhone(role,phone,name,address){
+ const now=Date.now();
+ if(role==='customer'){
+  data.users=data.users||[];let u=data.users.find(x=>phoneEq(x.phone,phone));let isNew=false;
+  if(!u){const nm=String(name||'').trim();
+   if(!nm)return{code:200,obj:{ok:true,needName:true,message:'নতুন অ্যাকাউন্টের জন্য আপনার নাম দিন, তারপর আবার যাচাই করুন।'}};
+   u={id:'u'+now,name:nm,phone,address:address||'',pv:0,createdAt:new Date().toISOString(),otpOnly:true};
+   data.users.push(u);isNew=true}
+  return{code:200,obj:{ok:true,token:signToken(custSess(u)),user:pubUser(u),isNew,
+   message:isNew?'অ্যাকাউন্ট তৈরি হয়েছে 🎉 স্বাগতম '+u.name:'স্বাগতম '+u.name+' 🎉'}}}
+ if(role==='vendor'){const r=data.restaurants.find(x=>phoneEq(x.phone,phone));
+  if(!r)return{code:404,obj:{ok:false,message:'এই মোবাইলে কোনো Vendor অ্যাকাউন্ট নেই। এডমিনের কাছে নম্বরটি যোগ করুন।'}};
+  return{code:200,obj:{ok:true,token:signToken({role:'vendor',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'vendor',id:r.id,name:r.name,phone:r.phone,message:'স্বাগতম '+r.name+' 🎉'}}}
+ const r=data.riders.find(x=>x.active&&phoneEq(x.phone,phone));
+ if(!r)return{code:404,obj:{ok:false,message:'এই মোবাইলে কোনো রাইডার অ্যাকাউন্ট নেই। এডমিনের কাছে নম্বরটি যোগ করুন।'}};
+ return{code:200,obj:{ok:true,token:signToken({role:'rider',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'rider',id:r.id,name:r.name,phone:r.phone,message:'স্বাগতম '+r.name+' 🎉'}}}
+
 // ---- অ্যাকাউন্ট সিস্টেম ----
 function normPhone(v){let x=String(v||'').replace(/[^0-9]/g,'');if(x.startsWith('880'))x='0'+x.slice(3);return x}
 function validPhone(v){return /^01[3-9][0-9]{8}$/.test(normPhone(v))}
 function hashPass(pass,salt){salt=salt||crypto.randomBytes(16).toString('hex');return{salt,hash:crypto.scryptSync(String(pass),salt,32).toString('hex')}}
 function checkPass(ent,pass,fallback){if(ent&&ent.passHash&&ent.salt){try{return crypto.timingSafeEqual(Buffer.from(hashPass(pass,ent.salt).hash),Buffer.from(ent.passHash))}catch(e){return false}}return fallback!=null&&String(pass)===String(fallback)}
 function setPass(ent,pass){const h=hashPass(pass);ent.salt=h.salt;ent.passHash=h.hash;ent.pv=(ent.pv||0)+1}
-function pubUser(u){return{id:u.id,name:u.name,phone:u.phone,address:u.address||'',role:'customer'}}
-function custSess(u){return{role:'customer',id:u.id,name:u.name,phone:u.phone,pv:u.pv||0}}
+function pubUser(u){return{id:u.id,name:u.name,phone:u.phone||'',email:u.email||'',address:u.address||'',role:'customer'}}
+function custSess(u){return{role:'customer',id:u.id,name:u.name,phone:u.phone||'',email:u.email||'',pv:u.pv||0}}
+
+// ---- Email (Gmail) OTP — ফ্রি: Resend free অথবা SMTP (যেমন Gmail App Password) ----
+const RESEND_API_KEY=process.env.RESEND_API_KEY||'';
+const EMAIL_FROM=process.env.EMAIL_FROM||'DoorFast <onboarding@resend.dev>';
+const SMTP_HOST=process.env.SMTP_HOST||'',SMTP_PORT=+(process.env.SMTP_PORT||587),SMTP_USER=process.env.SMTP_USER||'',SMTP_PASS=process.env.SMTP_PASS||'';
+const EMAIL_CONFIGURED=!!(RESEND_API_KEY||(SMTP_HOST&&SMTP_USER&&SMTP_PASS));
+const EMAIL_OTP_TEST_MODE=!EMAIL_CONFIGURED;
+function normEmail(v){return String(v||'').trim().toLowerCase()}
+function validEmail(v){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normEmail(v))}
+async function sendEmailResend(to,subject,text){
+ const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),15000);
+ try{const r=await fetch('https://api.resend.com/emails',{method:'POST',signal:ctl.signal,
+   headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({from:EMAIL_FROM,to:[to],subject,text})});
+  if(!r.ok)throw new Error('Resend '+r.status+' '+(await r.text()).slice(0,200));
+ }finally{clearTimeout(timer)}}
+function sendEmailSmtp(to,subject,text){
+ return new Promise((resolve,reject)=>{
+  const net=require('net'),tls=require('tls');
+  const from=(SMTP_USER.match(/[^\s<>]+@[^\s<>]+/)||[SMTP_USER])[0];
+  const msg=['From: DoorFast <'+from+'>','To: '+to,'Subject: =?UTF-8?B?'+Buffer.from(subject).toString('base64')+'?=',
+   'MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',
+   Buffer.from(text).toString('base64'),''].join('\r\n');
+  let sock,buf='',step=0,done=false;
+  const fail=e=>{if(!done){done=true;try{sock&&sock.destroy()}catch(_){}reject(e)}};
+  const timer=setTimeout(()=>fail(new Error('SMTP timeout')),20000);
+  const sendLine=l=>sock.write(l+'\r\n');
+  const steps=[
+   ()=>sendLine('EHLO doorfast'),
+   ()=>{if(SMTP_PORT===465){step++;steps[step]()}else sendLine('STARTTLS')},
+   ()=>{ // upgrade to TLS
+     const plain=sock;sock=tls.connect({socket:plain,servername:SMTP_HOST},()=>{buf='';sendLine('EHLO doorfast')});
+     sock.on('data',onData);sock.on('error',fail)},
+   ()=>sendLine('AUTH LOGIN'),
+   ()=>sendLine(Buffer.from(SMTP_USER).toString('base64')),
+   ()=>sendLine(Buffer.from(SMTP_PASS).toString('base64')),
+   ()=>sendLine('MAIL FROM:<'+from+'>'),
+   ()=>sendLine('RCPT TO:<'+to+'>'),
+   ()=>sendLine('DATA'),
+   ()=>sock.write(msg+'\r\n.\r\n'),
+   ()=>{sendLine('QUIT');done=true;clearTimeout(timer);resolve()}];
+  function onData(d){buf+=d.toString();
+   const lines=buf.split('\r\n');buf=lines.pop();
+   for(const line of lines){if(!/^\d{3}[ ]/.test(line))continue;
+    const code=+line.slice(0,3);
+    if(code>=400)return fail(new Error('SMTP '+line.slice(0,160)));
+    if(step<steps.length){const fn=steps[step++];try{fn()}catch(e){return fail(e)}}}}
+  if(SMTP_PORT===465){sock=tls.connect({host:SMTP_HOST,port:465,servername:SMTP_HOST});}
+  else{sock=net.connect({host:SMTP_HOST,port:SMTP_PORT});}
+  sock.on('data',onData);sock.on('error',fail);sock.setTimeout(20000,()=>fail(new Error('SMTP timeout')));})}
+async function sendOtpEmail(to,code){
+ const subject='DoorFast OTP কোড: '+code;
+ const text='আসসালামু আলাইকুম,\n\nআপনার DoorFast লগইন OTP কোড: '+code+'\n\nকোডটি ৫ মিনিটের মধ্যে ব্যবহার করুন। কারো সাথে শেয়ার করবেন না।\n\n— DoorFast';
+ if(RESEND_API_KEY)return sendEmailResend(to,subject,text);
+ return sendEmailSmtp(to,subject,text)}
+function loginByEmail(role,email,name,address,phone){
+ const now=Date.now();email=normEmail(email);
+ if(role==='customer'){
+  data.users=data.users||[];let u=data.users.find(x=>normEmail(x.email)===email);let isNew=false;
+  if(!u){const nm=String(name||'').trim();
+   if(!nm)return{code:200,obj:{ok:true,needName:true,message:'নতুন অ্যাকাউন্টের জন্য আপনার নাম দিন, তারপর আবার যাচাই করুন।'}};
+   u={id:'u'+now,name:nm,email,phone:validOtpPhone(phone||'')?normPhoneIntl(phone):'',address:address||'',pv:0,createdAt:new Date().toISOString(),otpOnly:true};
+   data.users.push(u);isNew=true}
+  return{code:200,obj:{ok:true,token:signToken(custSess(u)),user:pubUser(u),isNew,
+   message:isNew?'অ্যাকাউন্ট তৈরি হয়েছে 🎉 স্বাগতম '+u.name:'স্বাগতম '+u.name+' 🎉'}}}
+ if(role==='vendor'){const r=data.restaurants.find(x=>x.email&&normEmail(x.email)===email);
+  if(!r)return{code:404,obj:{ok:false,message:'এই Gmail-এ কোনো Vendor অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে Vendor-এর Gmail যোগ করুন।'}};
+  return{code:200,obj:{ok:true,token:signToken({role:'vendor',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'vendor',id:r.id,name:r.name,phone:r.phone,email:r.email,message:'স্বাগতম '+r.name+' 🎉'}}}
+ const r=data.riders.find(x=>x.active&&x.email&&normEmail(x.email)===email);
+ if(!r)return{code:404,obj:{ok:false,message:'এই Gmail-এ কোনো রাইডার অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে রাইডারের Gmail যোগ করুন।'}};
+ return{code:200,obj:{ok:true,token:signToken({role:'rider',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'rider',id:r.id,name:r.name,phone:r.phone,email:r.email,message:'স্বাগতম '+r.name+' 🎉'}}}
 
 // ---- OTP সিস্টেম ----
 const SMS_API_URL=process.env.SMS_API_URL||'',SMS_API_KEY=process.env.SMS_API_KEY||'',SMS_SENDER_ID=process.env.SMS_SENDER_ID||'';
@@ -144,7 +302,7 @@ const handler=async(req,res)=>{
  try{
   if(p.startsWith('/api/'))await loadData();
   if(p==='/'||p==='/admin'){const f=path.join(__dirname,p==='/admin'?'admin.html':'website.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(f))}
-  if(p==='/api/health'){let kv='off';if(KV_URL&&KV_TOKEN){try{const r=await fetch(KV_URL+'/set/doorfast-health',{method:'POST',headers:{Authorization:'Bearer '+KV_TOKEN},body:JSON.stringify('ok')});kv='set:'+r.status+':'+(await r.text()).slice(0,80)}catch(e){kv='err:'+e.message}}return send(res,200,{ok:true,app:'DoorFast',kv,time:new Date().toISOString()})}
+  if(p==='/api/health'){let kv='off';if(KV_URL&&KV_TOKEN){try{const r=await fetch(KV_URL+'/set/doorfast-health',{method:'POST',headers:{Authorization:'Bearer '+KV_TOKEN},body:JSON.stringify('ok')});kv='set:'+r.status+':'+(await r.text()).slice(0,80)}catch(e){kv='err:'+e.message}}return send(res,200,{ok:true,app:'DoorFast',kv,pushConfigured:!!firebaseSA(),firebaseProject:FIREBASE_PROJECT_ID,time:new Date().toISOString()})}
   if(p==='/api/zones')return send(res,200,{zones:data.zones});
   if(p==='/api/zone-check'&&req.method==='POST'){const b=await body(req);
     if(b.source==='test'){const tz=data.zones.find(x=>x.active&&x.id===b.zoneId)||data.zones.find(x=>x.active);if(tz){b.lat=tz.lat;b.lng=tz.lng}}
@@ -160,12 +318,14 @@ const handler=async(req,res)=>{
     if(!b.password||String(b.password).length<4)return send(res,400,{ok:false,message:'পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের দিন'});
     data.users=data.users||[];
     if(data.users.some(u=>normPhone(u.phone)===phone))return send(res,409,{ok:false,message:'এই মোবাইল নম্বরে আগেই অ্যাকাউন্ট আছে। লগইন করুন।'});
-    const u={id:'u'+Date.now(),name:String(b.name).trim(),phone,address:b.address||'',pv:0,createdAt:new Date().toISOString()};
+    const regEmail=normEmail(b.email);if(regEmail&&!validEmail(regEmail))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন'});
+    if(regEmail&&data.users.some(u=>normEmail(u.email)===regEmail))return send(res,409,{ok:false,message:'এই Gmail-এ আগেই অ্যাকাউন্ট আছে। লগইন করুন।'});
+    const u={id:'u'+Date.now(),name:String(b.name).trim(),phone,email:regEmail,address:b.address||'',pv:0,createdAt:new Date().toISOString()};
     setPass(u,b.password);u.pv=0;data.users.push(u);await save();
     return send(res,201,{ok:true,token:signToken(custSess(u)),user:pubUser(u),message:'অ্যাকাউন্ট তৈরি হয়েছে 🎉'})}
   if(p==='/api/auth/login'&&req.method==='POST'){const b=await body(req);const role=b.role||'customer';const idf=String(b.phone||b.username||'').trim();const pass=b.password;
     if(!pass)return send(res,400,{ok:false,message:'পাসওয়ার্ড দিন'});
-    if(role==='customer'){const u=(data.users||[]).find(x=>normPhone(x.phone)===normPhone(idf));
+    if(role==='customer'){const u=(data.users||[]).find(x=>idf.includes('@')?normEmail(x.email)===normEmail(idf):normPhone(x.phone)===normPhone(idf));
       if(!u||!checkPass(u,pass,null))return send(res,401,{ok:false,message:'মোবাইল নম্বর বা পাসওয়ার্ড ভুল হয়েছে'});
       return send(res,200,{ok:true,token:signToken(custSess(u)),user:pubUser(u)})}
     if(role==='vendor'){const r=data.restaurants.find(x=>normPhone(x.phone)===normPhone(idf)||x.id===idf);
@@ -202,8 +362,61 @@ const handler=async(req,res)=>{
     const u=data.users.find(x=>x.id===s.id);
     return send(res,200,{orders:data.orders.filter(o=>o.customerId===s.id||normPhone(o.customer&&o.customer.phone)===normPhone(u.phone)).map(pubOrder)})}
 
-  if(p==='/api/otp/status')return send(res,200,{ok:true,testMode:OTP_TEST_MODE,smsConfigured:!OTP_TEST_MODE,
+  if(p==='/api/otp/status')return send(res,200,{ok:true,testMode:OTP_TEST_MODE,smsConfigured:!OTP_TEST_MODE,firebasePhoneAuth:true,emailOtp:true,emailConfigured:EMAIL_CONFIGURED,emailTestMode:EMAIL_OTP_TEST_MODE,pushConfigured:!!firebaseSA(),
     message:OTP_TEST_MODE?'টেস্ট মোড: SMS provider যোগ করা হয়নি, OTP কোড অ্যাপেই দেখানো হবে।':'SMS দিয়ে OTP পাঠানো হবে।'});
+
+  if(p==='/api/otp/email/send'&&req.method==='POST'){const b=await body(req);
+    const role=['customer','vendor','rider'].includes(b.role)?b.role:'customer';
+    const email=normEmail(b.email);
+    if(!validEmail(email))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন (যেমন name@gmail.com)'});
+    if(role==='vendor'&&!data.restaurants.some(x=>x.email&&normEmail(x.email)===email))
+      return send(res,404,{ok:false,message:'এই Gmail-এ কোনো Vendor অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে Vendor-এর Gmail যোগ করুন।'});
+    if(role==='rider'&&!data.riders.some(x=>x.active&&x.email&&normEmail(x.email)===email))
+      return send(res,404,{ok:false,message:'এই Gmail-এ কোনো রাইডার অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে রাইডারের Gmail যোগ করুন।'});
+    data.otps=data.otps||[];const now=Date.now();
+    data.otps=data.otps.filter(o=>now-o.createdAt<60*60*1000);
+    const prev=data.otps.find(o=>o.email===email&&o.role===role);
+    const sends=prev?(prev.sends||[]).filter(t=>now-t<60*60*1000):[];
+    if(prev&&now-prev.lastSentAt<60*1000)
+      return send(res,429,{ok:false,retryAfter:Math.ceil((60*1000-(now-prev.lastSentAt))/1000),
+        message:'আবার কোড পাঠাতে '+Math.ceil((60*1000-(now-prev.lastSentAt))/1000)+' সেকেন্ড অপেক্ষা করুন'});
+    if(sends.length>=5)return send(res,429,{ok:false,message:'এই Gmail-এ অনেকবার কোড পাঠানো হয়েছে। ১ ঘণ্টা পরে আবার চেষ্টা করুন।'});
+    const code=String(crypto.randomInt(0,1000000)).padStart(6,'0');
+    const salt=crypto.randomBytes(16).toString('hex');
+    const rec={id:'eotp'+now+Math.floor(Math.random()*100000),email,role,salt,codeHash:otpHash(salt,email,code),
+      attempts:0,createdAt:now,lastSentAt:now,expiresAt:now+5*60*1000,sends:[...sends,now]};
+    data.otps=data.otps.filter(o=>!(o.email===email&&o.role===role));data.otps.push(rec);
+    if(!EMAIL_OTP_TEST_MODE){try{await sendOtpEmail(email,code)}catch(e){console.error('Email OTP send',e.message);
+      data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
+      return send(res,502,{ok:false,message:'Gmail-এ OTP পাঠানো যায়নি। একটু পরে আবার চেষ্টা করুন।'})}}
+    await save();
+    const exists=role==='customer'?(data.users||[]).some(u=>normEmail(u.email)===email):true;
+    return send(res,200,{ok:true,testMode:EMAIL_OTP_TEST_MODE,emailConfigured:EMAIL_CONFIGURED,expiresIn:300,resendIn:60,isNew:role==='customer'&&!exists,
+      ...(EMAIL_OTP_TEST_MODE?{devCode:code}:{}),
+      message:EMAIL_OTP_TEST_MODE?'🧪 টেস্ট মোড: ইমেইল সার্ভিস যোগ করা হয়নি, OTP কোডটি এখানেই দেখানো হচ্ছে।':'📧 আপনার Gmail-এ OTP পাঠানো হয়েছে। ইনবক্স (না পেলে Spam) দেখুন।'})}
+  if(p==='/api/otp/email/verify'&&req.method==='POST'){const b=await body(req);
+    const role=['customer','vendor','rider'].includes(b.role)?b.role:'customer';
+    const email=normEmail(b.email),code=String(b.code||'').replace(/[^0-9]/g,'');
+    if(!validEmail(email))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন'});
+    if(code.length!==6)return send(res,400,{ok:false,message:'৬ সংখ্যার OTP কোডটি দিন'});
+    data.otps=data.otps||[];const now=Date.now();
+    const rec=data.otps.find(o=>o.email===email&&o.role===role);
+    if(!rec)return send(res,400,{ok:false,message:'OTP পাওয়া যায়নি। আবার কোড পাঠান।'});
+    if(now>rec.expiresAt){data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
+      return send(res,400,{ok:false,expired:true,message:'OTP কোডের সময় শেষ হয়ে গেছে। আবার কোড পাঠান।'})}
+    if(rec.attempts>=5){data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
+      return send(res,429,{ok:false,message:'অনেকবার ভুল কোড দেওয়া হয়েছে। আবার নতুন কোড পাঠান।'})}
+    const given=otpHash(rec.salt,email,code);
+    const match=given.length===rec.codeHash.length&&crypto.timingSafeEqual(Buffer.from(given),Buffer.from(rec.codeHash));
+    if(!match){rec.attempts=(rec.attempts||0)+1;const left=Math.max(0,5-rec.attempts);
+      if(left===0)data.otps=data.otps.filter(o=>o.id!==rec.id);
+      await save();
+      return send(res,401,{ok:false,attemptsLeft:left,message:left>0?('OTP কোড ভুল হয়েছে। আর '+left+' বার চেষ্টা করা যাবে।'):'অনেকবার ভুল কোড দেওয়া হয়েছে। আবার নতুন কোড পাঠান।'})}
+    const out=loginByEmail(role,email,b.name,b.address,b.phone);
+    if(out.obj.needName)return send(res,out.code,out.obj);
+    data.otps=data.otps.filter(o=>o.id!==rec.id);
+    if(out.obj.ok)await save();else await save();
+    return send(res,out.code,out.obj)}
   if(p==='/api/otp/send'&&req.method==='POST'){const b=await body(req);
     const role=['customer','vendor','rider'].includes(b.role)?b.role:'customer';
     const phone=normPhoneIntl(b.phone);
@@ -268,6 +481,36 @@ const handler=async(req,res)=>{
     if(!r)return send(res,404,{ok:false,message:'এই মোবাইলে কোনো রাইডার অ্যাকাউন্ট নেই।'});
     data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
     return send(res,200,{ok:true,token:signToken({role:'rider',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'rider',id:r.id,name:r.name,phone:r.phone,message:'স্বাগতম '+r.name+' 🎉'})}
+
+  if(p==='/api/push/register'&&req.method==='POST'){const b=await body(req);
+    const token=String(b.token||'').trim();
+    if(token.length<20||token.length>4096)return send(res,400,{ok:false,message:'ভুল পুশ টোকেন'});
+    const sess=auth(req);let role,toId='',phone='';
+    if(sess){role=sess.role;
+      if(role==='customer'){const u=(data.users||[]).find(x=>x.id===sess.id);toId=sess.id;phone=u?u.phone:''}
+      else if(role==='vendor'){const r=data.restaurants.find(x=>x.id===sess.id);toId=sess.id;phone=r?r.phone:''}
+      else if(role==='rider'){const r=data.riders.find(x=>x.id===sess.id);toId=sess.id;phone=r?r.phone:''}
+      else if(role==='admin'){toId='admin'}
+      else return send(res,400,{ok:false,message:'ভুল অ্যাকাউন্ট ধরন'})}
+    else{role=b.role||'customer';
+      if(role!=='customer')return send(res,401,{ok:false,message:'আগে লগইন করুন'});
+      phone=normPhoneIntl(b.phone);
+      if(!validOtpPhone(phone))return send(res,400,{ok:false,message:'সঠিক মোবাইল নম্বর দিন'});
+      toId=phone}
+    data.pushTokens=(data.pushTokens||[]).filter(t=>t.token!==token);
+    data.pushTokens.unshift({token,role,toId:String(toId||''),phone:phone?normPhoneIntl(phone):'',updatedAt:new Date().toISOString()});
+    if(data.pushTokens.length>5000)data.pushTokens=data.pushTokens.slice(0,5000);
+    await save();return send(res,200,{ok:true,pushConfigured:!!firebaseSA(),message:'🔔 পুশ নোটিফিকেশন চালু হয়েছে'})}
+  if(p==='/api/otp/firebase'&&req.method==='POST'){const b=await body(req);
+    const role=['customer','vendor','rider'].includes(b.role)?b.role:'customer';
+    let claim;
+    try{claim=await verifyFirebaseIdToken(b.idToken)}
+    catch(e){return send(res,401,{ok:false,message:'SMS যাচাই ব্যর্থ: '+e.message})}
+    const phone=normPhoneIntl(claim.phone_number);
+    if(!validOtpPhone(phone))return send(res,400,{ok:false,message:'এই মোবাইল নম্বর দিয়ে লগইন করা যাবে না'});
+    const out=loginByPhone(role,phone,b.name,b.address);
+    if(out.obj.ok&&!out.obj.needName)await save();
+    return send(res,out.code,out.obj)}
   if(p==='/api/login'&&req.method==='POST'){const b=await body(req);let sess=null;
     if(b.role==='admin'&&String(b.pin)===String(data.adminPin))sess={role:'admin',pin:String(b.pin)};
     if(b.role==='vendor'){const r=data.restaurants.find(x=>x.id===b.id);if(r&&String(b.pin)===String(r.pin))sess={role:'vendor',id:r.id,name:r.name,pin:String(b.pin)}}
@@ -392,7 +635,7 @@ const handler=async(req,res)=>{
   if(p.startsWith('/api/admin/')){const s=auth(req);if(!s||s.role!=='admin')return send(res,401,{ok:false,message:'এডমিন লগইন করুন'});
     if(p==='/api/admin/overview'){const today=new Date().toDateString();
       return send(res,200,{zones:data.zones,restaurants:data.restaurants.map(pubRest),riders:data.riders.map(({pin,passHash,salt,pv,...x})=>x),customers:(data.users||[]).map(pubUser),
-        orders:data.orders.map(pubOrder),otp:{testMode:OTP_TEST_MODE,smsConfigured:!OTP_TEST_MODE},riderLocations:data.riders.map(r=>freshLoc(r.id)).filter(Boolean),
+        orders:data.orders.map(pubOrder),otp:{testMode:EMAIL_OTP_TEST_MODE,emailConfigured:EMAIL_CONFIGURED,emailTestMode:EMAIL_OTP_TEST_MODE,pushConfigured:!!firebaseSA()},riderLocations:data.riders.map(r=>freshLoc(r.id)).filter(Boolean),
         stats:{totalOrders:data.orders.length,todayOrders:data.orders.filter(o=>new Date(o.createdAt).toDateString()===today).length,
         pending:data.orders.filter(o=>!['delivered','rejected','cancelled'].includes(o.status)).length,
         sales:data.orders.filter(o=>o.status==='delivered').reduce((a,o)=>a+o.total,0)}})}
@@ -406,15 +649,21 @@ const handler=async(req,res)=>{
       await save();return send(res,200,{ok:true,zone:z})}
     if(zm&&req.method==='DELETE'){data.zones=data.zones.filter(x=>x.id!==zm[1]);await save();return send(res,200,{ok:true})}
     if(p==='/api/admin/riders'&&req.method==='POST'){const b=await body(req);if(!b.name||(!b.pin&&!b.password))return send(res,400,{ok:false,message:'রাইডারের নাম ও PIN/পাসওয়ার্ড দিন'});if(b.phone&&!validPhone(b.phone))return send(res,400,{ok:false,message:'রাইডারের সঠিক মোবাইল নম্বর দিন'});if(b.phone&&data.riders.some(x=>normPhone(x.phone)===normPhone(b.phone)))return send(res,409,{ok:false,message:'এই মোবাইলে আগেই রাইডার অ্যাকাউন্ট আছে'});
-      const r={id:'d'+Date.now(),name:b.name,phone:normPhone(b.phone)||'',pin:String(b.pin||b.password),active:true,pv:0};if(b.password)setPass(r,b.password),r.pv=0;data.riders.push(r);await save();return send(res,201,{ok:true,rider:{id:r.id,name:r.name}})}
+      const r={id:'d'+Date.now(),name:b.name,phone:normPhone(b.phone)||'',email:normEmail(b.email),pin:String(b.pin||b.password),active:true,pv:0};if(b.password)setPass(r,b.password),r.pv=0;data.riders.push(r);await save();return send(res,201,{ok:true,rider:{id:r.id,name:r.name}})}
     if(p==='/api/admin/restaurants'&&req.method==='POST'){const b=await body(req);if(!b.name)return send(res,400,{ok:false,message:'রেস্টুরেন্টের নাম দিন'});
-      const r={id:'r'+Date.now(),name:b.name,emoji:b.emoji||'🍽️',cat:b.cat||'খাবার',rating:4.5,time:b.time||'30-40 মিনিট',fee:+b.fee||40,offer:'',open:true,pin:String(b.pin||b.password||'1111'),phone:normPhone(b.phone)||'',pv:0,menu:menu([['স্পেশাল আইটেম',200,'🍽️']])};
+      const r={id:'r'+Date.now(),name:b.name,emoji:b.emoji||'🍽️',cat:b.cat||'খাবার',rating:4.5,time:b.time||'30-40 মিনিট',fee:+b.fee||40,offer:'',open:true,pin:String(b.pin||b.password||'1111'),phone:normPhone(b.phone)||'',email:normEmail(b.email),pv:0,menu:menu([['স্পেশাল আইটেম',200,'🍽️']])};
       if(b.password){setPass(r,b.password);r.pv=0}data.restaurants.push(r);await save();return send(res,201,{ok:true,restaurant:pubRest(r)})}
     let om=p.match(/^\/api\/admin\/orders\/(.+)$/);
     if(om&&req.method==='POST'){const b=await body(req);const o=data.orders.find(x=>x.id===om[1]);if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
       if(b.riderId){const rd=data.riders.find(x=>x.id===b.riderId);if(rd){o.riderId=rd.id;o.riderName=rd.name;if(o.status==='ready'||o.status==='new')o.status='rider_assigned'}}
       if(b.status&&STATUS_BN[b.status])o.status=b.status;
       o.history.push({status:o.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o)})}
+    if(p==='/api/admin/set-email'&&req.method==='POST'){const b=await body(req);const email=normEmail(b.email);
+      if(email&&!validEmail(email))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন'});
+      const list=b.kind==='rider'?data.riders:data.restaurants;const ent=list.find(x=>x.id===b.id);
+      if(!ent)return send(res,404,{ok:false,message:'পাওয়া যায়নি'});
+      if(email&&list.some(x=>x.id!==b.id&&normEmail(x.email)===email))return send(res,409,{ok:false,message:'এই Gmail আগেই অন্য অ্যাকাউন্টে আছে'});
+      ent.email=email;await save();return send(res,200,{ok:true,id:ent.id,email,message:'Gmail সেভ হয়েছে ✅ এখন এই Gmail-এ OTP যাবে।'})}
     if(p==='/api/admin/pin'&&req.method==='POST'){const b=await body(req);if(!b.pin||String(b.pin).length<4)return send(res,400,{ok:false,message:'কমপক্ষে ৪ সংখ্যার PIN দিন'});data.adminPin=String(b.pin);await save();return send(res,200,{ok:true})}
   }
   return send(res,404,{ok:false,message:'পাওয়া যায়নি'});
@@ -422,4 +671,5 @@ const handler=async(req,res)=>{
 };
 const server=http.createServer(handler);
 module.exports=handler;
+module.exports._test={sendPush,pushTargets,verifyFirebaseIdToken,loginByPhone,loginByEmail,validEmail,notify,getData:()=>data,setData:d=>{data=normalize(d)},pendingPush:()=>pendingPush};
 if(require.main===module)server.listen(PORT,'0.0.0.0',()=>console.log('DoorFast server চলছে: http://localhost:'+PORT+'  Admin: http://localhost:'+PORT+'/admin'));

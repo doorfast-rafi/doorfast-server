@@ -242,9 +242,9 @@ function dfAcct(){if(DF_USER){dfModal(`<h2>👤 আমার অ্যাকা�
  <button style="width:100%" onclick="dfLogin()">লগইন করুন</button>
  <button class="green" style="width:100%;margin-top:8px" onclick="dfRegister()">নতুন অ্যাকাউন্ট খুলুন</button>
  <hr style="border:0;border-top:1px solid #f0e3e9;margin:18px 0">
- <h3 style="margin:0 0 4px">📱 মোবাইল OTP দিয়ে লগইন</h3>
- <div class="meta">পাসওয়ার্ড ছাড়াই মোবাইল নম্বরে কোড নিয়ে লগইন করুন। নতুন হলে উপরে নামটাও দিন — অ্যাকাউন্ট নিজে নিজে তৈরি হবে।</div>
- <button class="green" id="otpSendBtn" style="width:100%;margin-top:10px" onclick="dfOtpSend()">📩 OTP কোড পাঠান</button>
+ <h3 style="margin:0 0 4px">📧 Gmail OTP দিয়ে লগইন</h3>
+ <div class="meta">পাসওয়ার্ড ছাড়াই আপনার Gmail-এ OTP কোড নিয়ে লগইন করুন। নতুন হলে উপরে নামটাও দিন — অ্যাকাউন্ট নিজে নিজে তৈরি হবে। মোবাইল নম্বর ঐচ্ছিক।</div>
+ <input id="otpEmail" type="email" inputmode="email" placeholder="আপনার Gmail (name@gmail.com)"><button class="green" id="otpSendBtn" style="width:100%;margin-top:10px" onclick="dfOtpSend()">📩 OTP কোড পাঠান</button>
  <div id="otpBox" style="display:none">
   <div id="otpDev"></div>
   <div class="otpboxes" id="otpBoxes"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"></div>
@@ -267,14 +267,14 @@ function dfOtpCode(){return [...document.querySelectorAll('#otpBoxes input')].ma
 document.addEventListener('input',e=>{if(e.target.parentElement&&e.target.parentElement.id==='otpBoxes'){e.target.value=e.target.value.replace(/[^0-9]/g,'');if(e.target.value&&e.target.nextElementSibling)e.target.nextElementSibling.focus()}});
 document.addEventListener('keydown',e=>{if(e.target.parentElement&&e.target.parentElement.id==='otpBoxes'&&e.key==='Backspace'&&!e.target.value&&e.target.previousElementSibling)e.target.previousElementSibling.focus()});
 function dfOtpMsg(m,err){$('dfmsg').innerHTML='<div class="notice '+(err?'err':'ok')+'">'+m+'</div>'}
-async function dfOtpSend(){const phone=$('acphone').value.trim();
- if(!phone){dfOtpMsg('❌ আগে মোবাইল নম্বর দিন',1);return}
- try{const j=await api('/api/otp/send','POST',{phone,role:'customer'});
+async function dfOtpSend(){const email=($('otpEmail')?$('otpEmail').value:'').trim();
+ if(!email){dfOtpMsg('❌ আগে আপনার Gmail ঠিকানা দিন',1);return}
+ try{const j=await api('/api/otp/email/send','POST',{email,role:'customer'});
   $('otpBox').style.display='block';
-  $('otpDev').innerHTML=j.testMode?('<div class="otpdev">🧪 টেস্ট মোড: OTP কোডটি এখানেই দেখানো হচ্ছে<br><b>'+j.devCode+'</b><br><small>আসল SMS চালু হলে কোড মোবাইলে SMS-এ যাবে।</small></div>'):'<div class="notice ok">📱 আপনার মোবাইলে SMS-এ OTP কোড পাঠানো হয়েছে।</div>';
+  $('otpDev').innerHTML=j.testMode?('<div class="otpdev">🧪 টেস্ট মোড: ইমেইল সার্ভিস যোগ করা হয়নি, OTP কোডটি এখানেই দেখানো হচ্ছে<br><b>'+j.devCode+'</b><br><small>ইমেইল সার্ভিস চালু হলে কোড Gmail-এ যাবে।</small></div>'):'<div class="notice ok">📧 আপনার Gmail-এ OTP পাঠানো হয়েছে। ইনবক্স (না পেলে Spam) দেখুন।</div>';
   document.querySelectorAll('#otpBoxes input').forEach(i=>i.value='');
   const first=document.querySelector('#otpBoxes input');if(first)first.focus();
-  dfOtpMsg('✅ '+(j.isNew?'নতুন নম্বর — নাম দিয়ে যাচাই করলেই অ্যাকাউন্ট তৈরি হবে।':'কোড পাঠানো হয়েছে। ৫ মিনিটের মধ্যে ব্যবহার করুন।'));
+  dfOtpMsg('✅ '+(j.isNew?'নতুন Gmail — নাম দিয়ে যাচাই করলেই অ্যাকাউন্ট তৈরি হবে।':'Gmail-এ OTP পাঠানো হয়েছে। ৫ মিনিটের মধ্যে ব্যবহার করুন।'));
   let left=j.resendIn||60,exp=j.expiresIn||300;clearInterval(DF_OTP_T);
   const tick=()=>{const rb=$('otpResendBtn'),tm=$('otpTimer');if(!rb||!tm){clearInterval(DF_OTP_T);return}
    tm.textContent=exp>0?('⏳ কোডের মেয়াদ বাকি '+Math.floor(exp/60)+':'+String(exp%60).padStart(2,'0')):'⏰ কোডের মেয়াদ শেষ — আবার কোড পাঠান';
@@ -284,9 +284,9 @@ async function dfOtpSend(){const phone=$('acphone').value.trim();
  }catch(e){dfOtpMsg('❌ '+e.message,1)}}
 async function dfOtpVerify(){const code=dfOtpCode();
  if(code.length!==6){dfOtpMsg('❌ ৬ সংখ্যার OTP কোডটি দিন',1);return}
- try{const j=await api('/api/otp/verify','POST',{phone:$('acphone').value,code,role:'customer',name:$('acname').value,address:$('acaddr').value});
+ try{const j=await api('/api/otp/email/verify','POST',{email:$('otpEmail').value,code,role:'customer',name:$('acname').value,address:$('acaddr').value,phone:$('acphone').value});
   if(j.needName){dfOtpMsg('👤 '+j.message);$('acname').focus();return}
-  clearInterval(DF_OTP_T);dfSaveUser(j);dfClose();alert(j.message||('স্বাগতম '+DF_USER.name+' 🎉'));render();
+  clearInterval(DF_OTP_T);dfSaveUser(j);if(window.dfRegisterPush)dfRegisterPush();dfClose();alert(j.message||('স্বাগতম '+DF_USER.name+' 🎉'));render();
  }catch(e){dfOtpMsg('❌ '+e.message,1)}}
 </script>
 <div id="dfauto">🔄 অটো রিফ্রেশ চালু</div><style>#dfauto{position:fixed;top:8px;right:8px;z-index:60;background:rgba(20,20,20,.72);color:#fff;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;pointer-events:none;font-family:system-ui,'Noto Sans Bengali',sans-serif}</style><script>window.dfMarkUpdated=function(){var e=document.getElementById('dfauto');if(e)e.textContent='🔄 অটো রিফ্রেশ চালু • শেষ আপডেট '+new Date().toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit',second:'2-digit'})};document.addEventListener('visibilitychange',function(){if(!document.hidden&&window.__dfResume)window.__dfResume()});window.addEventListener('focus',function(){if(window.__dfResume)window.__dfResume()});</script>
@@ -363,6 +363,48 @@ window.dfNotifTap=function(id,orderId){
    els[i].scrollIntoView({behavior:'smooth',block:'center'});break}}},700)};
 poll();setInterval(poll,12000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
+})();
+</script>
+<script>window.DF_ROLE='customer'</script>
+<script>
+/* DoorFast FCM push registration + notification tap (native bridge) */
+(function(){
+var ROLE=window.DF_ROLE||'customer',lastKey='';
+function tok(){try{
+ if(ROLE==='customer')return localStorage.getItem('df_cust_token')||'';
+ if(ROLE==='vendor')return localStorage.getItem('df_vendor_token')||'';
+ if(ROLE==='rider')return localStorage.getItem('df_rider_token')||'';
+ return ''}catch(e){return ''}}
+function phone(){try{return localStorage.getItem('df_phone')||''}catch(e){return ''}}
+function base(){try{return (typeof SERVER!=='undefined'?SERVER:'https://doorfast-server.vercel.app')}catch(e){return 'https://doorfast-server.vercel.app'}}
+function register(){
+ try{
+  if(!window.DoorFastNative||!DoorFastNative.getFcmToken)return;
+  var ft=DoorFastNative.getFcmToken();if(!ft)return;
+  var t=tok(),ph=phone();
+  if(!t&&!(ROLE==='customer'&&ph))return;
+  var key=ft+'|'+t+'|'+ph;if(key===lastKey)return;lastKey=key;
+  var h={'Content-Type':'application/json'};if(t)h['x-token']=t;
+  fetch(base()+'/api/push/register',{method:'POST',headers:h,body:JSON.stringify({token:ft,role:ROLE,phone:ph})})
+   .then(function(r){if(!r.ok)lastKey=''}).catch(function(){lastKey=''});
+ }catch(e){}}
+window.dfRegisterPush=function(){lastKey='';register()};
+window.dfOpenOrder=function(orderId){
+ try{if(window.dfToast)dfToast('🔔 অর্ডার #'+orderId)}catch(e){}
+ try{if(ROLE==='customer'&&typeof nav==='function')nav('orders')}catch(e){}
+ try{if(typeof load==='function')load()}catch(e){}
+ if(orderId)setTimeout(function(){var els=document.querySelectorAll('.card,main *');
+  for(var i=0;i<els.length;i++){if(els[i].children.length<8&&els[i].textContent&&els[i].textContent.indexOf(orderId)>-1){
+   els[i].scrollIntoView({behavior:'smooth',block:'center'});break}}},800)};
+var oldEnable=window.dfNotifEnable;
+window.dfNotifEnable=function(){
+ try{if(window.DoorFastNative&&DoorFastNative.requestNotificationPermission){
+  DoorFastNative.requestNotificationPermission();
+  if(window.dfToast)dfToast('🔔 নোটিফিকেশন চালু হচ্ছে — অনুমতি দিন');
+  setTimeout(register,1500);return}}catch(e){}
+ if(oldEnable)oldEnable()};
+register();setInterval(register,5000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)register()});
 })();
 </script>
 </body></html>
