@@ -1,0 +1,8 @@
+{
+  "name": "doorfast-server",
+  "version": "1.0.0",
+  "description": "DoorFast food delivery server",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

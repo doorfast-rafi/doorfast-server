@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoorFast এডমিন প্যানেল</title><style>
+*{box-sizing:border-box}body{font-family:system-ui,'Noto Sans Bengali',sans-serif;background:#f7f7f8;margin:0;color:#222}
+header{background:linear-gradient(135deg,#e21b5a,#ff4d6d);color:#fff;padding:18px}h1{margin:0;font-size:24px}
+main{max-width:980px;margin:auto;padding:16px}.card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+input,select{padding:11px;border:1px solid #ddd;border-radius:10px;margin:4px;font-size:15px}button{background:#e21b5a;color:#fff;border:0;padding:11px 18px;border-radius:24px;font-weight:700;cursor:pointer;margin:4px}
+button.gray{background:#eee;color:#222}button.green{background:#16a34a}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:#fff0f4;border-radius:14px;padding:14px;text-align:center}.stat b{font-size:26px;color:#e21b5a;display:block}
+.badge{background:#fff0f4;color:#e21b5a;border-radius:8px;padding:2px 8px;font-weight:700;font-size:13px}
+small{color:#666}.row{border-top:1px solid #eee;padding:10px 0}
+</style></head><body>
+<header><h1>🛵 DoorFast এডমিন প্যানেল</h1><div>জোন, অর্ডার, রেস্টুরেন্ট ও রাইডার সামলান</div></header>
+<main>
+<div class="card" id="login"><h3>🔐 এডমিন লগইন</h3><input id="pin" type="password" inputmode="numeric" placeholder="PIN (ডিফল্ট 1234)"><button onclick="login()">লগইন</button><div id="msg"></div></div>
+<div id="panel" style="display:none">
+<div class="card"><div class="grid" id="stats"></div><button class="gray" onclick="load()">🔄 রিফ্রেশ</button></div>
+
+<div class="card"><h3>📍 ডেলিভারি জোন</h3><small>শুধু সক্রিয় (active) জোনের ভেতরের কাস্টমার অর্ডার করতে পারবে। নিজের এলাকার জোন নিজে যোগ করুন। Google Maps-এ জায়গায় চাপ দিলে lat/lng দেখা যায়।</small>
+<div id="zones"></div>
+<h4>➕ নতুন জোন যোগ করুন</h4>
+<input id="zname" placeholder="জোনের নাম (যেমন: উত্তরা, ঢাকা)" size="28">
+<input id="zlat" placeholder="Center lat (23.8759)" size="16"><input id="zlng" placeholder="Center lng (90.3795)" size="16">
+<input id="zrad" placeholder="Radius km (5)" size="12"><button onclick="addZone()">জোন যোগ করুন</button></div>
+
+<div class="card"><h3>🧾 অর্ডার</h3><div id="orders"></div></div>
+
+<div class="card"><h3>🏪 রেস্টুরেন্ট / Vendor</h3><div id="rests"></div>
+<h4>➕ নতুন রেস্টুরেন্ট</h4><input id="rname" placeholder="নাম"><input id="rpin" placeholder="Vendor PIN" size="12"><input id="rfee" placeholder="ডেলিভারি ফি ৳" size="12"><button onclick="addRest()">যোগ করুন</button></div>
+
+<div class="card"><h3>🛵 রাইডার</h3><div id="riders"></div>
+<h4>➕ নতুন রাইডার</h4><input id="dname" placeholder="নাম"><input id="dphone" placeholder="মোবাইল"><input id="dpin" placeholder="PIN" size="10"><button onclick="addRider()">যোগ করুন</button></div>
+
+<div class="card"><h3>🔑 এডমিন PIN বদলান</h3><input id="newpin" placeholder="নতুন PIN"><button onclick="changePin()">বদলান</button></div>
+</div></main>
+<script>
+let token=localStorage.getItem('df_admin_token')||'',DATA=null;
+const $=id=>document.getElementById(id);
+async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json','x-token':token},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok)throw new Error(j.message||'সমস্যা');return j}
+async function login(){try{const j=await api('/api/login','POST',{role:'admin',pin:$('pin').value});token=j.token;localStorage.setItem('df_admin_token',token);load()}catch(e){$('msg').textContent='❌ '+e.message}}
+async function load(){try{DATA=await api('/api/admin/overview');$('login').style.display='none';$('panel').style.display='block';render()}catch(e){$('login').style.display='block';$('panel').style.display='none'}}
+function render(){const s=DATA.stats;
+ $('stats').innerHTML=[['আজকের অর্ডার',s.todayOrders],['চলমান অর্ডার',s.pending],['মোট অর্ডার',s.totalOrders],['মোট বিক্রি','৳'+s.sales]].map(x=>`<div class="stat"><b>${x[1]}</b>${x[0]}</div>`).join('');
+ $('zones').innerHTML=DATA.zones.map(z=>`<div class="row"><b>${z.name}</b> <span class="badge">${z.active?'সক্রিয় ✅':'বন্ধ'}</span><br><small>Center: ${z.lat}, ${z.lng} • Radius: ${z.radiusKm} km</small><br>
+ <input id="zn-${z.id}" value="${z.name}" size="24"><input id="zla-${z.id}" value="${z.lat}" size="12"><input id="zln-${z.id}" value="${z.lng}" size="12"><input id="zr-${z.id}" value="${z.radiusKm}" size="8">
+ <button class="gray" onclick="editZone('${z.id}')">সেভ</button>
+ <button class="gray" onclick="toggleZone('${z.id}',${!z.active})">${z.active?'বন্ধ করুন':'চালু করুন'}</button>
+ <button class="gray" onclick="delZone('${z.id}')">🗑️ মুছুন</button></div>`).join('')||'কোনো জোন নেই';
+ $('orders').innerHTML=DATA.orders.map(o=>`<div class="row"><b>#${o.id}</b> <span class="badge">${o.statusBn}</span> ৳${o.total}<br>
+ <small>${o.restaurantName} • ${o.customer.name} • ${o.customer.phone}<br>${o.customer.address} • জোন: ${o.zoneName||'-'}<br>${o.items.map(i=>i.name+' ×'+i.qty).join(', ')}<br>রাইডার: ${o.riderName||'নিয়োগ হয়নি'} • ${new Date(o.createdAt).toLocaleString()}</small><br>
+ <select id="rd-${o.id}">${DATA.riders.map(r=>`<option value="${r.id}">${r.name}</option>`).join('')}</select>
+ <button class="green" onclick="assign('${o.id}')">রাইডার নিয়োগ</button>
+ <button class="gray" onclick="setStatus('${o.id}','cancelled')">বাতিল</button></div>`).join('')||'এখনো অর্ডার নেই';
+ $('rests').innerHTML=DATA.restaurants.map(r=>`<div class="row">${r.emoji} <b>${r.name}</b> <span class="badge">${r.open?'খোলা':'বন্ধ'}</span> <small>ডেলিভারি ফি ৳${r.fee} • মেনু ${r.menu.length}টি</small></div>`).join('');
+ $('riders').innerHTML=DATA.riders.map(r=>`<div class="row">🛵 <b>${r.name}</b> <small>${r.phone||''}</small></div>`).join('');
+}
+async function addZone(){try{await api('/api/admin/zones','POST',{name:$('zname').value,lat:$('zlat').value,lng:$('zlng').value,radiusKm:$('zrad').value});alert('জোন যোগ হয়েছে ✅');load()}catch(e){alert(e.message)}}
+async function editZone(id){try{await api('/api/admin/zones/'+id,'PUT',{name:$('zn-'+id).value,lat:$('zla-'+id).value,lng:$('zln-'+id).value,radiusKm:$('zr-'+id).value});load()}catch(e){alert(e.message)}}
+async function toggleZone(id,active){await api('/api/admin/zones/'+id,'PUT',{active});load()}
+async function delZone(id){if(confirm('এই জোন মুছে ফেলবেন?')){await api('/api/admin/zones/'+id,'DELETE');load()}}
+async function assign(id){await api('/api/admin/orders/'+id,'POST',{riderId:$('rd-'+id).value});load()}
+async function setStatus(id,status){await api('/api/admin/orders/'+id,'POST',{status});load()}
+async function addRest(){try{await api('/api/admin/restaurants','POST',{name:$('rname').value,pin:$('rpin').value,fee:$('rfee').value});load()}catch(e){alert(e.message)}}
+async function addRider(){try{await api('/api/admin/riders','POST',{name:$('dname').value,phone:$('dphone').value,pin:$('dpin').value});load()}catch(e){alert(e.message)}}
+async function changePin(){try{await api('/api/admin/pin','POST',{pin:$('newpin').value});alert('PIN বদলানো হয়েছে ✅')}catch(e){alert(e.message)}}
+if(token)load();
+</script></body></html>
