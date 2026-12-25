@@ -35,7 +35,7 @@ function pubOrder(o){return{...o,statusBn:STATUS_BN[o.status]||o.status}}
 function pubRest(r){const{pin,...x}=r;return x}
 
 const handler=async(req,res)=>{
- const orig=req.headers['x-vercel-original-url']||req.headers['x-matched-path']||req.url; const u=new URL(orig.startsWith('http')?orig:'http://x'+orig),p=u.pathname;
+ const u=new URL(req.url,'http://x'); const p=u.searchParams.get('__path')?('/'+u.searchParams.get('__path')):u.pathname;
  if(req.method==='OPTIONS')return send(res,200,{ok:true});
  try{
   if(p==='/'||p==='/admin'){const f=path.join(__dirname,p==='/admin'?'admin.html':'website.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(f))}
