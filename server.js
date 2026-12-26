@@ -101,7 +101,7 @@ function verifyToken(t){try{const [payload,sig]=String(t||'').split('.');if(!pay
  if(sig.length!==exp.length||!crypto.timingSafeEqual(Buffer.from(sig),Buffer.from(exp)))return null;
  const sess=JSON.parse(Buffer.from(payload,'base64url').toString());if(sess.exp<Date.now())return null;
  // PIN বদলালে পুরনো টোকেন বাতিল
- if(sess.role==='admin'&&sess.pin!=null&&String(sess.pin)!==String(data.adminPin))return null;
+ if(sess.role==='admin'&&sess.method==='pin')return null; // admin PIN login removed
  if(sess.role==='admin'&&sess.pv!=null&&sess.pv!==(data.adminPv||0))return null;
  if(sess.role==='admin'&&(!sess.jti||sess.sv==null||sess.sv!==(data.adminSv||0)||(data.adminRevoked||[]).includes(sess.jti)))return null;
  if(sess.role==='customer'){const u=(data.users||[]).find(x=>x.id===sess.id);if(!u||(sess.pv||0)!==(u.pv||0))return null}
@@ -111,7 +111,7 @@ function verifyToken(t){try{const [payload,sig]=String(t||'').split('.');if(!pay
 const ADMIN_SESSION_MS=12*3600*1000;
 function adminEmail(){return String(data.adminEmail||'aloramolghor@gmail.com').toLowerCase()}
 function maskEmail(e){const[a,b]=String(e||'').split('@');return a?a.slice(0,2)+'•••@'+(b||''):''}
-function adminSess(method){return{role:'admin',name:'এডমিন',email:adminEmail(),method:method||'password',pin:String(data.adminPin),pv:data.adminPv||0,sv:data.adminSv||0,jti:crypto.randomBytes(16).toString('hex')}}
+function adminSess(method){return{role:'admin',name:'এডমিন',email:adminEmail(),method:method||'password',pv:data.adminPv||0,sv:data.adminSv||0,jti:crypto.randomBytes(16).toString('hex')}}
 function adminLoginOut(method){const exp=Date.now()+ADMIN_SESSION_MS;return{ok:true,token:signToken(adminSess(method),ADMIN_SESSION_MS),role:'admin',name:'এডমিন',email:adminEmail(),method:method||'password',expiresAt:new Date(exp).toISOString(),sessionHours:12,message:'স্বাগতম এডমিন 🎉'}}
 function distKm(a,b,c,d){const R=6371,t=x=>x*Math.PI/180;const x=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 function cleanImage(v){v=String(v||'').trim();if(/^https?:\/\//.test(v))return v.slice(0,500);if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)&&v.length<450000)return v;return ''}
@@ -624,11 +624,10 @@ const handler=async(req,res)=>{
     if(out.obj.ok&&!out.obj.needName)await save();
     return send(res,out.code,out.obj)}
   if(p==='/api/login'&&req.method==='POST'){const b=await body(req);let sess=null;
-    if(b.role==='admin'&&String(b.pin)===String(data.adminPin))sess=adminSess('pin');
+    if(b.role==='admin')return send(res,403,{ok:false,message:'এডমিন PIN লগইন বন্ধ। Gmail OTP অথবা পাসওয়ার্ড দিয়ে লগইন করুন।'});
     if(b.role==='vendor'){const r=data.restaurants.find(x=>x.id===b.id);if(r&&String(b.pin)===String(r.pin))sess={role:'vendor',id:r.id,name:r.name,pin:String(b.pin)}}
     if(b.role==='rider'){const r=data.riders.find(x=>x.id===b.id);if(r&&r.active&&String(b.pin)===String(r.pin))sess={role:'rider',id:r.id,name:r.name,pin:String(b.pin)}}
     if(!sess)return send(res,401,{ok:false,message:'PIN ভুল হয়েছে'});
-    if(sess.role==='admin')return send(res,200,adminLoginOut('pin'));
     const t=signToken(sess);const {pin,...pub}=sess;return send(res,200,{ok:true,token:t,...pub})}
   if(p==='/api/orders'&&req.method==='POST'){const b=await body(req);
     const sess=auth(req);const acct=sess&&sess.role==='customer'?(data.users||[]).find(x=>x.id===sess.id):null;
@@ -809,7 +808,7 @@ const handler=async(req,res)=>{
     if(p==='/api/admin/email'&&req.method==='POST'){const b=await body(req);const email=normEmail(b.email);
       if(!validEmail(email))return send(res,400,{ok:false,message:'সঠিক Gmail ঠিকানা দিন (যেমন name@gmail.com)'});
       const ent={passHash:data.adminPassHash,salt:data.adminSalt};
-      if(!b.password||!checkPass(ent,b.password,data.adminPin))return send(res,401,{ok:false,message:'বর্তমান পাসওয়ার্ড/PIN ভুল হয়েছে'});
+      if(!b.password||!checkPass(ent,b.password,data.adminPin))return send(res,401,{ok:false,message:'বর্তমান পাসওয়ার্ড ভুল হয়েছে'});
       data.adminEmail=email;data.adminSv=(data.adminSv||0)+1;data.otps=(data.otps||[]).filter(o=>o.role!=='admin');
       await save();return send(res,200,{...adminLoginOut(s.method||'password'),message:'এডমিন Gmail বদল হয়েছে ✅ এখন OTP এই Gmail-এ যাবে: '+email})}
     if(p==='/api/admin/overview'){const today=new Date().toDateString();
@@ -943,7 +942,7 @@ const handler=async(req,res)=>{
       if(b.riderBaseFee!=null)data.settings.riderBaseFee=Math.max(0,Math.min(1000,+b.riderBaseFee||0));
       if(b.riderPerKm!=null)data.settings.riderPerKm=Math.max(0,Math.min(500,+b.riderPerKm||0));
       await save();return send(res,200,{ok:true,settings:data.settings,message:'রাইডার চার্জ সেটিং সেভ হয়েছে ✅'})}
-    if(p==='/api/admin/pin'&&req.method==='POST'){const b=await body(req);if(!b.pin||String(b.pin).length<4)return send(res,400,{ok:false,message:'কমপক্ষে ৪ সংখ্যার PIN দিন'});data.adminPin=String(b.pin);data.adminSv=(data.adminSv||0)+1;await save();return send(res,200,{...adminLoginOut(s.method||'password'),message:'PIN বদলানো হয়েছে ✅'})}
+    if(p==='/api/admin/pin'&&req.method==='POST')return send(res,403,{ok:false,message:'এডমিন PIN অপশন বন্ধ। Gmail OTP অথবা পাসওয়ার্ড ব্যবহার করুন।'})
   }
   return send(res,404,{ok:false,message:'পাওয়া যায়নি'});
  }catch(e){console.error(e);return send(res,500,{ok:false,message:'সার্ভার সমস্যা: '+e.message})}
