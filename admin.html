@@ -223,4 +223,20 @@ poll();setInterval(poll,12000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
 })();
 </script>
-</body></html>
+<script>
+async function dfBannerAdmin(){try{const t=localStorage.getItem('df_admin_token')||localStorage.getItem('df_token')||'';
+ const j=await fetch((localStorage.getItem('df_server')||'https://doorfast-server.vercel.app')+'/api/admin/overview',{headers:{'x-token':t}}).then(r=>r.json());
+ if(!j.banners)return;let el=document.getElementById('dfbadmin');if(!el){el=document.createElement('div');el.id='dfbadmin';el.className='card';document.body.appendChild(el)}
+ el.innerHTML='<h2>🎉 অফার ব্যানার ও ভাউচার</h2>'+j.banners.map(b=>'<div class="row">'+b.emoji+' <b>'+b.title+'</b> '+(b.active?'✅':'⏸️')+' <button class="gray" onclick="dfBAct(\'toggle\',\''+b.id+'\','+(!b.active)+')">চালু/বন্ধ</button> <button class="gray" onclick="dfBAct(\'delete\',\''+b.id+'\')">মুছুন</button></div>').join('')
+ +'<input id="dfbtitle" placeholder="নতুন ব্যানারের লেখা"><input id="dfbsub" placeholder="ছোট লেখা (কোড ইত্যাদি)"><button onclick="dfBAdd()">ব্যানার যোগ করুন</button>'
+ +'<h3>ভাউচার</h3>'+j.vouchers.map(v=>'<div class="row"><b>'+v.code+'</b> '+(v.desc||'')+' '+(v.active?'✅':'⏸️')+' <button class="gray" onclick="dfVAct(\'toggle\',\''+v.code+'\','+(!v.active)+')">চালু/বন্ধ</button> <button class="gray" onclick="dfVAct(\'delete\',\''+v.code+'\')">মুছুন</button></div>').join('')
+ +'<input id="dfvcode2" placeholder="নতুন কোড"><input id="dfvval" type="number" placeholder="ছাড় %"><input id="dfvmax" type="number" placeholder="সর্বোচ্চ ছাড় ৳"><input id="dfvmin" type="number" placeholder="কমপক্ষে অর্ডার ৳"><button onclick="dfVAdd()">ভাউচার যোগ করুন</button>';
+}catch(e){}}
+async function dfAdminPost(path,b){const t=localStorage.getItem('df_admin_token')||localStorage.getItem('df_token')||'';
+ await fetch((localStorage.getItem('df_server')||'https://doorfast-server.vercel.app')+path,{method:'POST',headers:{'Content-Type':'application/json','x-token':t},body:JSON.stringify(b)});dfBannerAdmin()}
+function dfBAct(a,id,act){dfAdminPost('/api/admin/banners',{action:a,id,active:act})}
+function dfBAdd(){dfAdminPost('/api/admin/banners',{action:'add',title:document.getElementById('dfbtitle').value,sub:document.getElementById('dfbsub').value})}
+function dfVAct(a,code,act){dfAdminPost('/api/admin/vouchers',{action:a,code,active:act})}
+function dfVAdd(){dfAdminPost('/api/admin/vouchers',{action:'add',code:document.getElementById('dfvcode2').value,value:+document.getElementById('dfvval').value,max:+document.getElementById('dfvmax').value,min:+document.getElementById('dfvmin').value})}
+setInterval(dfBannerAdmin,15000);setTimeout(dfBannerAdmin,2000);
+</script></body></html>

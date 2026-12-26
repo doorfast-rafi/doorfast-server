@@ -417,4 +417,338 @@ register();setInterval(register,5000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)register()});
 })();
 </script>
+<style>
+/* Foodpanda-style layout, DoorFast orange/navy original */
+main{max-width:720px;padding-bottom:110px!important}
+.df-loc{display:flex;align-items:center;gap:6px;font-weight:700;font-size:16px;cursor:pointer;padding:4px 2px}
+.df-search{display:flex;align-items:center;gap:10px;background:#fff;border-radius:999px;padding:6px 18px;box-shadow:var(--sh);margin:10px 0}
+.df-search input{border:0!important;box-shadow:none!important;margin:0;padding:10px 0!important}
+.df-banners{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;scrollbar-width:none}
+.df-banners::-webkit-scrollbar,.df-hscroll::-webkit-scrollbar{display:none}
+.df-banner{min-width:86%;scroll-snap-align:start;border-radius:22px;color:#fff;padding:22px;min-height:118px;display:flex;justify-content:space-between;align-items:center;box-shadow:var(--sh2)}
+.df-banner b{font-size:24px;line-height:1.25;display:block}.df-banner .em{font-size:56px}
+.df-dots{text-align:center;color:#ccc;font-size:11px;letter-spacing:3px}.df-dots .on{color:var(--df)}
+.df-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0}
+.df-tile{background:#fff;border-radius:18px;padding:14px 6px;text-align:center;font-weight:700;font-size:13.5px;box-shadow:var(--sh);cursor:pointer;position:relative}
+.df-tile .em{font-size:34px;display:block;margin-bottom:5px}.df-tile .off{position:absolute;top:-7px;left:6px;background:#fff4ec;color:var(--df);font-size:10.5px;padding:2px 7px;border-radius:999px;border:1px solid #fed7aa}
+.df-cats{display:flex;gap:16px;overflow-x:auto;padding:6px 2px 10px;scrollbar-width:none}
+.df-cat{text-align:center;min-width:72px;cursor:pointer;font-weight:600;font-size:13.5px}
+.df-cat .cir{width:68px;height:68px;border-radius:50%;background:linear-gradient(145deg,#fff4ec,#ffedd5);display:flex;align-items:center;justify-content:center;font-size:34px;margin:0 auto 6px;border:2px solid transparent}
+.df-cat.on .cir{border-color:var(--df);background:#fff}
+.df-hscroll{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
+.df-dish{min-width:196px;max-width:196px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:var(--sh);cursor:pointer}
+.df-img{height:128px;background:linear-gradient(145deg,#ffedd5,#fed7aa);display:flex;align-items:center;justify-content:center;font-size:64px;position:relative;overflow:hidden}
+.df-img img{width:100%;height:100%;object-fit:cover}
+.df-time{position:absolute;top:10px;left:10px;background:rgba(255,255,255,.95);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.df-dish .bd,.df-rest .bd{padding:12px 14px}
+.df-price{color:var(--df);font-weight:800;font-size:17px}.df-old{color:#9ca3af;text-decoration:line-through;font-weight:600;font-size:14px;margin-left:5px}
+.df-off{color:var(--df);font-weight:700;font-size:13.5px}
+.df-brand{min-width:104px;text-align:center;cursor:pointer;font-weight:700;font-size:13.5px}
+.df-brand .cir{width:92px;height:92px;border-radius:22px;background:linear-gradient(145deg,#fff4ec,#ffedd5);display:flex;align-items:center;justify-content:center;font-size:46px;margin:0 auto 7px;box-shadow:var(--sh)}
+.df-rest{min-width:292px;max-width:292px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:var(--sh);cursor:pointer}
+.df-rest .df-img{height:158px;font-size:82px}
+.df-chiprow{display:flex;gap:9px;overflow-x:auto;padding:8px 2px;scrollbar-width:none}
+.df-chip{background:#fff;border:1.5px solid #e5e7eb;border-radius:999px;padding:9px 16px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:14px}
+.df-chip.on{border-color:var(--df);color:var(--df);background:#fff7ed}
+.df-sec{display:flex;justify-content:space-between;align-items:center}.df-sec h2{margin:16px 2px 8px!important}
+.df-arrow{width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:var(--sh);display:flex;align-items:center;justify-content:center;font-size:20px}
+.df-cover{height:210px;border-radius:0 0 26px 26px;background:linear-gradient(145deg,#10243a,#ea580c);display:flex;align-items:center;justify-content:center;font-size:110px;position:relative;margin:-16px -14px 0;overflow:hidden}
+.df-cover img{width:100%;height:100%;object-fit:cover}
+.df-back{position:absolute;top:14px;left:14px;width:42px;height:42px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;box-shadow:var(--sh)}
+.df-toggle{display:flex;background:#eef0f3;border-radius:999px;padding:5px;margin:14px 0}
+.df-toggle button{flex:1;background:none!important;box-shadow:none;color:var(--ink)!important;margin:0;padding:11px}
+.df-toggle button.on{background:#fff!important;box-shadow:var(--sh)!important}
+.df-offercards{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+.df-ocard{min-width:230px;background:#fff7ed;border:1.5px dashed #fdba74;border-radius:18px;padding:14px}
+.df-tabs{display:flex;gap:22px;overflow-x:auto;border-bottom:1.5px solid #eee;padding:8px 2px;scrollbar-width:none}
+.df-tab{font-weight:700;color:#6b7280;white-space:nowrap;cursor:pointer;padding-bottom:8px}
+.df-tab.on{color:var(--ink);border-bottom:3.5px solid var(--df)}
+.df-item{display:flex;gap:14px;background:#fff;border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:var(--sh);cursor:pointer}
+.df-item .im{width:118px;height:104px;flex:none;border-radius:16px;background:linear-gradient(145deg,#fff4ec,#ffedd5);display:flex;align-items:center;justify-content:center;font-size:54px;position:relative;overflow:hidden}
+.df-item .im img{width:100%;height:100%;object-fit:cover}
+.df-plus{position:absolute;right:7px;bottom:7px;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--ink);font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.df-sheet{position:fixed;inset:0;background:rgba(10,25,40,.55);z-index:300;display:flex;align-items:flex-end;justify-content:center}
+.df-sheet>div{background:#fff;width:min(100%,620px);max-height:94vh;overflow:auto;border-radius:26px 26px 0 0}
+.df-steps{display:flex;align-items:center;gap:0;margin:16px 4px}
+.df-step{text-align:center;font-size:12.5px;font-weight:700;color:#9ca3af}
+.df-step .n{width:36px;height:36px;border-radius:50%;background:#e5e7eb;color:#6b7280;display:flex;align-items:center;justify-content:center;margin:0 auto 4px;font-size:15px}
+.df-step.on{color:var(--ink)}.df-step.on .n{background:var(--ink);color:#fff}
+.df-line{flex:1;height:3px;background:#e5e7eb;margin-bottom:20px}
+.df-rowline{display:flex;justify-content:space-between;padding:7px 0;font-size:15.5px}
+.df-bigbtn{width:100%;padding:17px!important;font-size:17px!important;border-radius:16px!important}
+.df-acctrow{display:flex;align-items:center;gap:14px;background:#fff;padding:16px;border-radius:18px;margin-bottom:10px;box-shadow:var(--sh);cursor:pointer;font-weight:600}
+.df-acctrow .em{font-size:24px;width:38px;text-align:center}
+#dfmap{height:320px;border-radius:20px;z-index:0}
+.df-pin{position:absolute;left:50%;top:42%;transform:translate(-50%,-100%);font-size:44px;z-index:500;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}
+nav button{font-size:12px!important}
+</style>
+<script>
+/* ===== DoorFast Foodpanda-style upgrade (original branding) ===== */
+let DF_BANNERS=[],DF_VOUCHERS=[],DF_SEARCH='',DF_SORT='',DF_OFFERS=false,DF_RATING=false,DF_FULFILL=localStorage.getItem('df_fulfill')||'delivery',DF_VCODE='',DF_VDISC=0,DF_VFREE=false,DF_CUTLERY=false,DF_MENU_CAT='সব',DF_MENU_Q='',DF_BIDX=0;
+let DF_CARTS={};try{DF_CARTS=JSON.parse(localStorage.getItem('df_carts')||'{}')}catch(e){}
+let DF_ADDRS=[];try{DF_ADDRS=JSON.parse(localStorage.getItem('df_addresses')||'[]')}catch(e){}
+const DF_CATS=[['বাংলাদেশি','🍛'],['ফাস্ট ফুড','🍔'],['ভাত-তরকারি','🍚'],['নাস্তা','🫓'],['বিরিয়ানি','🥘'],['বার্গার','🍔'],['পিজ্জা','🍕'],['মিষ্টি','🍮'],['কাবাব','🍢'],['গ্রোসারি','🧺']];
+function dfEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function dfImg(o,cls){return o&&o.image?`<img src="${dfEsc(o.image)}" alt="">`:(o?(o.emoji||'🍽️'):'🍽️')}
+function dfSaveCarts(){try{localStorage.setItem('df_carts',JSON.stringify(DF_CARTS))}catch(e){}}
+function dfSyncCart(){const rid=CUR?CUR.id:Object.keys(DF_CARTS)[0];CART=rid?(DF_CARTS[rid]||{}):{}}
+function dfCartSub(c){return Object.values(c||{}).reduce((a,i)=>a+i.price*i.qty,0)}
+async function dfLoadHome(){try{const j=await api('/api/home');DF_BANNERS=j.banners||[];DF_VOUCHERS=j.vouchers||[]}catch(e){DF_BANNERS=[{title:'প্রথম অর্ডারে ৫০% ছাড়',sub:'কোড: DOORFAST50',emoji:'🎉',bg:'linear-gradient(120deg,#ea580c,#f59e0b)'}]}}
+dfLoadHome();setInterval(()=>{if(!document.hidden)dfLoadHome()},60000);
+setInterval(()=>{if(VIEW==='home'&&!document.hidden){const el=document.getElementById('dfbanners');if(el&&DF_BANNERS.length>1){DF_BIDX=(DF_BIDX+1)%DF_BANNERS.length;el.scrollTo({left:DF_BIDX*el.clientWidth*0.88,behavior:'smooth'});document.querySelectorAll('.df-dots span').forEach((d,i)=>d.classList.toggle('on',i===DF_BIDX))}}},4000);
+function dfSetFulfill(f){DF_FULFILL=f;localStorage.setItem('df_fulfill',f);render()}
+function dfRestCard(r){return `<div class="df-rest" onclick="openRest('${r.id}')"><div class="df-img">${dfImg(r)}${r.offer?`<span class="df-time">${dfEsc(r.offer)}</span>`:''}</div><div class="bd">
+ <div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:17px">${dfEsc(r.name)} ${r.open?'':'🔒'}</b><span>⭐ <b>${r.rating}</b> (${r.ratingsCount||''})</span></div>
+ <div class="meta">🕐 ${dfEsc(r.time)} • ${dfEsc(r.cuisine||r.cat)} • কমপক্ষে ৳${r.minOrder||50}</div>
+ <div class="meta">🛵 ${DF_FULFILL==='pickup'?'পিক-আপে ডেলিভারি ফি নেই':(r.fee?'৳'+r.fee:'ফ্রি')+' <span class="df-off">প্রথম অর্ডারে ফ্রি</span>'}</div>
+ ${r.offer?`<span class="badge">🏷️ ${dfEsc(r.offer)}</span>`:''}</div></div>`}
+function dfDishCard(r,m){return `<div class="df-dish" onclick="openRest('${r.id}');setTimeout(()=>dfItemSheet('${m.id}'),60)"><div class="df-img">${dfImg(m)}<span class="df-time">${dfEsc(r.time)}</span></div><div class="bd">
+ <div class="meta">${dfEsc(r.name)} • ⭐ ${r.rating}</div><b>${dfEsc(m.name)}</b>
+ <div><span class="df-price">৳${m.price}</span>${m.oldPrice?`<span class="df-old">৳${m.oldPrice}</span>`:''}</div>
+ ${m.discount?`<div class="df-off">${m.discount}% ছাড়</div>`:''}<div class="meta">🛵 ${DF_FULFILL==='pickup'?'পিক-আপ':(r.fee?'৳'+r.fee:'ফ্রি')}</div></div></div>`}
+function dfFiltered(){let list=RESTS.slice();
+ if(CAT!=='সব')list=list.filter(r=>r.cat===CAT||(r.menu||[]).some(m=>m.cat===CAT));
+ if(DF_SEARCH){const q=DF_SEARCH.toLowerCase();list=list.filter(r=>r.name.toLowerCase().includes(q)||(r.menu||[]).some(m=>m.name.toLowerCase().includes(q)))}
+ if(DF_OFFERS)list=list.filter(r=>r.offer||(r.menu||[]).some(m=>m.discount));
+ if(DF_RATING)list=list.filter(r=>r.rating>=4.5);
+ if(DF_SORT==='rating')list.sort((a,b)=>b.rating-a.rating);if(DF_SORT==='fee')list.sort((a,b)=>a.fee-b.fee);if(DF_SORT==='name')list.sort((a,b)=>a.name.localeCompare(b.name,'bn'));
+ return list}
+function dfHomeHTML(grocery){
+ const zone=(ZONE||[]).find(z=>z.active);
+ let h=`<div class="df-loc" onclick="dfLocationSheet()">📍 ${dfEsc(LOC?LOC.label:(zone?zone.name:'জেদ্দা'))} <span>▾</span></div>
+ <div class="df-search">🔍<input placeholder="DoorFast-এ খুঁজুন" value="${dfEsc(DF_SEARCH)}" oninput="DF_SEARCH=this.value;dfSearchRender(this)"></div><div id="dfsearchres"></div>`;
+ if(!grocery){
+  if(DF_BANNERS.length)h+=`<div class="df-banners" id="dfbanners">${DF_BANNERS.map(b=>`<div class="df-banner" style="background:${dfEsc(b.bg||'linear-gradient(120deg,#ea580c,#f59e0b)')}"><div><b>${dfEsc(b.title)}</b><span>${dfEsc(b.sub||'')}</span></div><span class="em">${dfEsc(b.emoji||'🎉')}</span></div>`).join('')}</div><div class="df-dots">${DF_BANNERS.map((b,i)=>`<span class="${i===0?'on':''}">●</span>`).join('')}</div>`;
+  h+=`<div class="df-tiles">
+   <div class="df-tile" onclick="dfSetFulfill('pickup')"><span class="off">ফি নেই</span><span class="em">🛍️</span>পিক-আপ</div>
+   <div class="df-tile" onclick="DF_OFFERS=!DF_OFFERS;render()"><span class="em">🏷️</span>অফার</div>
+   <div class="df-tile" onclick="nav('grocery')"><span class="em">🧺</span>গ্রোসারি</div>
+   <div class="df-tile" onclick="dfSetFulfill('delivery')"><span class="em">🛵</span>ডেলিভারি</div></div>`;
+  h+=`<div class="df-cats">${DF_CATS.map(c=>`<div class="df-cat ${CAT===c[0]?'on':''}" onclick="CAT=CAT==='${c[0]}'?'সব':'${c[0]}';render()"><div class="cir">${c[1]}</div>${c[0]}</div>`).join('')}</div>`;
+ }
+ const list=dfFiltered().filter(r=>grocery?r.cat==='গ্রোসারি':true);
+ const dishes=[];RESTS.forEach(r=>(r.menu||[]).forEach(m=>{if(m.available!==false)dishes.push([r,m])}));
+ const disc=dishes.filter(x=>x[1].discount).sort((a,b)=>b[1].discount-a[1].discount);
+ if(!grocery&&disc.length){
+  h+=`<div class="df-sec"><h2>⚡ দ্রুত পছন্দ</h2><span class="df-arrow">›</span></div><div class="df-hscroll">${dishes.slice(0,8).map(x=>dfDishCard(x[0],x[1])).join('')}</div>`;
+  h+=`<div class="df-sec"><h2>🏆 সেরা ডিল</h2><span class="df-arrow">›</span></div><div class="df-hscroll">${disc.slice(0,8).map(x=>dfDishCard(x[0],x[1])).join('')}</div>`;
+  h+=`<div class="df-sec"><h2>🏷️ ${Math.max(...disc.map(x=>x[1].discount))}% পর্যন্ত ছাড়ের খাবার</h2><span class="df-arrow">›</span></div><div class="meta">কমপক্ষে অর্ডার প্রযোজ্য হতে পারে</div><div class="df-hscroll">${disc.slice().reverse().slice(0,8).map(x=>dfDishCard(x[0],x[1])).join('')}</div>`;
+  h+=`<div class="df-sec"><h2>⭐ জনপ্রিয় ব্র্যান্ড</h2></div><div class="df-hscroll">${RESTS.slice().sort((a,b)=>b.rating-a.rating).map(r=>`<div class="df-brand" onclick="openRest('${r.id}')"><div class="cir">${dfImg(r)}</div>${dfEsc(r.name)}<div class="meta">${dfEsc(r.time)}</div></div>`).join('')}</div>`;
+ }
+ h+=`<div class="df-chiprow"><span class="df-chip" onclick="dfSortSheet()">⇅ সাজান</span>
+  <span class="df-chip ${DF_OFFERS?'on':''}" onclick="DF_OFFERS=!DF_OFFERS;render()">অফার ▾</span>
+  <span class="df-chip ${DF_RATING?'on':''}" onclick="DF_RATING=!DF_RATING;render()">⭐ রেটিং ৪.৫+</span>
+  <span class="df-chip ${DF_FULFILL==='pickup'?'on':''}" onclick="dfSetFulfill(DF_FULFILL==='pickup'?'delivery':'pickup')">${DF_FULFILL==='pickup'?'🛍️ পিক-আপ':'🛵 ডেলিভারি'}</span></div>`;
+ h+=`<div class="df-sec"><h2>${grocery?'🧺 গ্রোসারি':'🆕 নতুন কিছু চেষ্টা করুন'}</h2><span class="df-arrow">›</span></div><div class="df-hscroll">${list.map(dfRestCard).join('')||'<div class="card">কিছু পাওয়া যায়নি</div>'}</div>`;
+ h+=`<div class="df-sec"><h2>🔥 জনপ্রিয় রেস্টুরেন্ট</h2><span class="df-arrow">›</span></div>`+list.slice().sort((a,b)=>b.rating-a.rating).map(r=>`<div style="margin-bottom:14px">${dfRestCard(r).replace('df-rest','df-rest" style="min-width:100%;max-width:100%')}</div>`).join('');
+ h+=`<div class="card"><b>📍 অর্ডারের লোকেশন:</b> ${dfEsc(LOC?LOC.label:'দেওয়া হয়নি')}<br>
+  <button class="gray" onclick="dfLocationSheet()">📍 লোকেশন বদলান</button>
+  <button class="gray" onclick="gps()">আমার লোকেশন নিন</button>
+  <button class="gray" onclick="testLoc(true)">টেস্ট: জোনের ভেতরে</button>
+  <button class="gray" onclick="refreshData()">🔄 রিফ্রেশ</button></div>`;
+ return h}
+function dfSearchRender(inp){const el=document.getElementById('dfsearchres');if(!el)return;const q=DF_SEARCH.trim().toLowerCase();
+ if(!q){el.innerHTML='';return}
+ const hits=[];RESTS.forEach(r=>{(r.menu||[]).forEach(m=>{if(m.name.toLowerCase().includes(q))hits.push([r,m])})});
+ el.innerHTML=`<div class="card">${hits.slice(0,8).map(x=>`<div class="row" onclick="openRest('${x[0].id}');setTimeout(()=>dfItemSheet('${x[1].id}'),60)" style="cursor:pointer">${x[1].emoji||'🍽️'} <b>${dfEsc(x[1].name)}</b> <span class="meta">${dfEsc(x[0].name)} • ৳${x[1].price}</span></div>`).join('')||'কিছু পাওয়া যায়নি'}<button class="gray" onclick="render()">সব ফলাফল দেখুন</button></div>`}
+function dfSortSheet(){dfModal(`<h2>⇅ সাজান</h2>
+ ${[['','স্বাভাবিক'],['rating','⭐ রেটিং বেশি আগে'],['fee','🛵 ডেলিভারি ফি কম আগে'],['name','নাম অনুযায়ী']].map(o=>`<div class="df-acctrow" onclick="DF_SORT='${o[0]}';dfClose();render()">${DF_SORT===o[0]?'✅':'⚪'} ${o[1]}</div>`).join('')}`)}
+function dfMenuHTML(){
+ const r=CUR;const cats=['সব',...new Set((r.menu||[]).map(m=>m.cat||r.cat))];
+ let items=(r.menu||[]).filter(m=>DF_MENU_CAT==='সব'||(m.cat||r.cat)===DF_MENU_CAT);
+ if(DF_MENU_Q)items=items.filter(m=>m.name.toLowerCase().includes(DF_MENU_Q.toLowerCase()));
+ const pop=(r.menu||[]).filter(m=>m.popular);
+ const itemHTML=m=>`<div class="df-item" onclick="dfItemSheet('${m.id}')"><div style="flex:1"><b style="font-size:16.5px">${dfEsc(m.name)}</b>
+  <div><span class="df-price">৳${m.price}</span>${m.oldPrice?`<span class="df-old">৳${m.oldPrice}</span>`:''} ${m.discount?`<span class="df-off">${m.discount}% ছাড়</span>`:''}</div>
+  <div class="meta">${dfEsc(m.desc||'')}</div>${m.popular?'<div>🔥 জনপ্রিয়</div>':''}${m.available===false?'<div class="df-off">এখন নেই</div>':''}
+  ${CART[m.id]?`<div class="qty" onclick="event.stopPropagation()"><button onclick="add('${m.id}',-1)">−</button><b>${CART[m.id].qty}</b><button onclick="add('${m.id}',1)">+</button></div>`:''}</div>
+  <div class="im">${dfImg(m)}<span class="df-plus" onclick="event.stopPropagation();add('${m.id}',1)">+</span></div></div>`;
+ return `<div class="df-cover">${dfImg(r)}<span class="df-back" onclick="nav('home')">←</span></div>
+ <h2 style="text-align:center;font-size:24px!important">${dfEsc(r.name)}</h2>
+ <div style="text-align:center">⭐ <b>${r.rating}</b> <span class="meta">(${r.ratingsCount||''} রেটিং)</span></div>
+ <div class="df-toggle"><button class="${DF_FULFILL==='delivery'?'on':''}" onclick="dfSetFulfill('delivery')">🛵 ডেলিভারি</button>
+ <button class="${DF_FULFILL==='pickup'?'on':''}" onclick="dfSetFulfill('pickup')">🛍️ পিক-আপ <span class="df-off">ফি নেই</span></button></div>
+ <div class="card"><b>${DF_FULFILL==='pickup'?'পিক-আপ':'ডেলিভারি'} ${dfEsc(r.time)}</b><div class="meta"><span class="df-off">প্রথম অর্ডারে ফ্রি ডেলিভারি</span> • কমপক্ষে অর্ডার ৳${r.minOrder||50} • ${dfEsc(r.cuisine||r.cat)}</div></div>
+ <div class="df-offercards">${(DF_VOUCHERS.length?DF_VOUCHERS:[{code:'DOORFAST50',desc:'প্রথম অর্ডারে ৫০% ছাড়'}]).map(v=>`<div class="df-ocard"><b>🏷️ ${dfEsc(v.code)}</b><div class="meta">${dfEsc(v.desc||'')}</div><button class="gray" onclick="DF_VCODE='${dfEsc(v.code)}';dfToast('ভাউচার কার্টে যোগ হবে: ${dfEsc(v.code)}')">ব্যবহার করুন</button></div>`).join('')}</div>
+ <div class="df-search">🔍<input placeholder="মেনু খুঁজুন" value="${dfEsc(DF_MENU_Q)}" oninput="DF_MENU_Q=this.value;render();const i=document.querySelector('.df-search input');i.focus();i.setSelectionRange(i.value.length,i.value.length)"></div>
+ <div class="df-tabs">${cats.map(c=>`<span class="df-tab ${DF_MENU_CAT===c?'on':''}" onclick="DF_MENU_CAT='${c}';render()">${c==='সব'?'জনপ্রিয়':dfEsc(c)}</span>`).join('')}</div>
+ ${DF_MENU_CAT==='সব'&&pop.length?`<h2>🔥 জনপ্রিয়</h2><div class="meta">এখন সবচেয়ে বেশি অর্ডার হচ্ছে</div><div class="df-hscroll">${pop.map(m=>dfDishCard(r,m)).join('')}</div>`:''}
+ <h2>${DF_MENU_CAT==='সব'?'সব খাবার':dfEsc(DF_MENU_CAT)}</h2>${items.map(itemHTML).join('')||'<div class="card">খাবার পাওয়া যায়নি</div>'}`}
+function dfItemSheet(id){const m=CUR.menu.find(x=>x.id===id);if(!m)return;let q=(CART[id]&&CART[id].qty)||1;
+ const others=CUR.menu.filter(x=>x.id!==id&&x.available!==false).slice(0,4);
+ let el=document.getElementById('dfsheet');if(!el){el=document.createElement('div');el.id='dfsheet';el.className='df-sheet';document.body.appendChild(el)}
+ const draw=()=>{el.innerHTML=`<div><div class="df-img" style="height:240px;font-size:110px">${dfImg(m)}<span class="df-back" onclick="document.getElementById('dfsheet').remove()">✕</span></div>
+ <div style="padding:20px"><b style="font-size:24px">${dfEsc(m.name)}</b>
+ <div><span class="df-price" style="font-size:20px">৳${m.price}</span>${m.oldPrice?`<span class="df-old">৳${m.oldPrice}</span>`:''} ${m.discount?`<span class="df-off">${m.discount}% ছাড়</span>`:''}</div>
+ <p class="meta" style="font-size:15px">${dfEsc(m.desc||'')}</p>
+ <b>একসাথে প্রায়ই কেনা হয়</b><div class="meta">অন্য কাস্টমাররা এগুলোও নিয়েছেন</div>
+ ${others.map(o=>`<div class="row" style="display:flex;justify-content:space-between;align-items:center"><span>${o.emoji||'🍽️'} ${dfEsc(o.name)} <b>৳${o.price}</b></span><button class="gray" onclick="add('${o.id}',1);dfToast('কার্টে যোগ হয়েছে ✅')">+ যোগ</button></div>`).join('')}
+ <div style="display:flex;gap:14px;align-items:center;margin-top:18px"><div class="qty"><button class="gray" id="dfqminus">−</button><b id="dfq" style="font-size:19px">${q}</b><button class="gray" id="dfqplus">+</button></div>
+ <button class="df-bigbtn" style="flex:1" id="dfaddcart">কার্টে যোগ করুন • ৳${m.price*q}</button></div></div></div>`;
+ el.querySelector('#dfqminus').onclick=()=>{q=Math.max(1,q-1);draw()};
+ el.querySelector('#dfqplus').onclick=()=>{q=Math.min(20,q+1);draw()};
+ el.querySelector('#dfaddcart').onclick=()=>{const cur=(CART[id]&&CART[id].qty)||0;add(id,q-cur);el.remove();dfToast('কার্টে যোগ হয়েছে ✅')}};
+ el.onclick=e=>{if(e.target===el)el.remove()};draw()}
+function dfTotals(){const items=Object.values(CART);const sub=dfCartSub(CART);
+ const fee=DF_FULFILL==='pickup'||DF_VFREE?0:(CUR?CUR.fee:40);const disc=Math.min(DF_VDISC,sub);
+ const platform=items.length?5:0,vat=Math.round((sub-disc)*0.05);
+ return{items,sub,fee,disc,platform,vat,total:Math.max(0,sub-disc+fee+platform+vat),old:sub+(CUR?CUR.fee:40)+platform+Math.round(sub*0.05)}}
+async function dfApplyVoucher(){const code=(document.getElementById('dfvcode').value||'').trim().toUpperCase();if(!code)return;
+ try{const j=await api('/api/voucher/check','POST',{code,subtotal:dfCartSub(CART),restaurantId:CUR&&CUR.id,fulfillment:DF_FULFILL,phone:localStorage.getItem('df_phone')||''},localStorage.getItem('df_cust_token')||undefined);
+ DF_VCODE=j.code;DF_VDISC=j.discount||0;DF_VFREE=!!j.freeDel;dfToast(j.message);render()}
+ catch(e){dfToast('❌ '+e.message)}}
+function dfCartHTML(){const t=dfTotals();const rname=CUR?CUR.name:'';
+ let h=`<div style="display:flex;gap:12px;align-items:center"><span class="df-arrow" onclick="nav(CUR?'menu':'home')">✕</span><div><b style="font-size:22px">কার্ট</b><div class="meta">${dfEsc(rname)}</div></div></div>
+ <div class="df-steps"><div class="df-step"><div class="n">1</div>মেনু</div><div class="df-line"></div><div class="df-step on"><div class="n">2</div>কার্ট</div><div class="df-line"></div><div class="df-step"><div class="n">3</div>চেকআউট</div></div>
+ <div class="df-toggle"><button class="${DF_FULFILL==='delivery'?'on':''}" onclick="dfSetFulfill('delivery')">🛵 ডেলিভারি</button>
+ <button class="${DF_FULFILL==='pickup'?'on':''}" onclick="dfSetFulfill('pickup')">🛍️ পিক-আপ <span class="df-off">ফি নেই</span></button></div>
+ <div class="meta">${DF_FULFILL==='pickup'?'রেস্টুরেন্ট থেকে নিজে সংগ্রহ করবেন':'ডেলিভারি: '+(CUR?dfEsc(CUR.time):'')} <a class="maplink" href="#" onclick="dfLocationSheet();return false">বদলান</a></div>`;
+ if(!t.items.length)return h+'<div class="card" style="text-align:center;padding:34px!important"><div style="font-size:56px">🛒</div><b>কার্ট খালি</b><br><button onclick="nav(\'home\')">খাবার দেখুন</button></div>';
+ h+=t.items.map(i=>`<div class="df-item" style="cursor:default"><div class="im" style="width:76px;height:76px;font-size:38px">${dfImg(i)}</div><div style="flex:1"><b>${dfEsc(i.name)}</b>
+  <div class="qty"><button class="gray" onclick="add('${i.id}',-1)">${i.qty===1?'🗑️':'−'}</button><b>${i.qty}</b><button class="gray" onclick="add('${i.id}',1)">+</button></div></div><b>৳${i.price*i.qty}</b></div>`).join('');
+ h+=`<button class="gray" onclick="nav('menu')">+ আরও খাবার যোগ করুন</button>
+ <div class="card"><div class="df-rowline"><b>সাবটোটাল</b><span>৳${t.sub}</span></div>
+ <div class="df-rowline"><span>${DF_FULFILL==='pickup'?'পিক-আপ':'স্ট্যান্ডার্ড ডেলিভারি'}</span><span class="${t.fee===0?'df-off':''}">${t.fee===0?'ফ্রি':'৳'+t.fee}</span></div>
+ ${t.disc?`<div class="df-rowline"><span>ভাউচার ছাড় (${dfEsc(DF_VCODE)})</span><span class="df-off">−৳${t.disc}</span></div>`:''}
+ <div class="df-rowline"><span>প্ল্যাটফর্ম ফি</span><span>৳${t.platform}</span></div>
+ <div class="df-rowline"><span>ভ্যাট (৫%)</span><span>৳${t.vat}</span></div></div>
+ <div class="card"><b>🎟️ ভাউচার</b><div style="display:flex;gap:8px"><input id="dfvcode" placeholder="ভাউচার কোড (যেমন DOORFAST50)" value="${dfEsc(DF_VCODE)}" style="text-transform:uppercase"><button onclick="dfApplyVoucher()">যোগ করুন</button></div>
+ <div class="meta">${DF_VOUCHERS.map(v=>dfEsc(v.code)+' — '+dfEsc(v.desc||'')).join('<br>')}</div></div>
+ <div class="card" style="display:flex;justify-content:space-between;align-items:center"><div><b>🍴 কাটলারি</b><div class="meta">${DF_CUTLERY?'কাটলারি দেওয়া হবে':'কাটলারি লাগবে না। ধন্যবাদ!'}</div></div>
+ <button class="${DF_CUTLERY?'':'gray'}" onclick="DF_CUTLERY=!DF_CUTLERY;render()">${DF_CUTLERY?'চালু':'বন্ধ'}</button></div>
+ <div class="card"><h2>আপনার তথ্য</h2>
+ <input id="cname" placeholder="নাম" value="${dfEsc(localStorage.getItem('df_name')||'')}">
+ <input id="cphone" placeholder="মোবাইল নম্বর" value="${dfEsc(localStorage.getItem('df_phone')||'')}">
+ <textarea id="caddr" placeholder="ঠিকানা">${dfEsc(localStorage.getItem('df_addr')||'')}</textarea>
+ ${DF_ADDRS.length?`<div class="meta">সেভ করা ঠিকানা:</div>${DF_ADDRS.map((a,i)=>`<button class="gray" onclick="dfUseAddr(${i})">📍 ${dfEsc(a.label)}</button>`).join('')}`:''}
+ <div class="notice ${LOC?'ok':'err'}">📍 ${LOC?dfEsc(LOC.label):'লোকেশন দেওয়া হয়নি'} <button class="gray" onclick="dfLocationSheet()">লোকেশন দিন</button></div>
+ <div class="df-rowline"><b>সর্বমোট (ফি ও ট্যাক্সসহ)</b><span><span class="df-price" style="font-size:21px">৳${t.total}</span> ${t.old>t.total?`<span class="df-old">৳${t.old}</span>`:''}</span></div>
+ <button id="orderbtn" class="df-bigbtn" onclick="order()">পেমেন্ট ও ঠিকানা দেখুন • ক্যাশ অন ডেলিভারি</button><div id="omsg"></div></div>`;
+ return h}
+function dfUseAddr(i){const a=DF_ADDRS[i];if(!a)return;localStorage.setItem('df_addr',a.address+(a.floor?', '+a.floor:'')+(a.note?' ('+a.note+')':''));
+ setLoc({lat:a.lat,lng:a.lng,label:a.label+' — '+a.address,source:'gps'},false);render();dfToast('ঠিকানা বসানো হয়েছে ✅')}
+function dfCartsHTML(){const entries=Object.entries(DF_CARTS).filter(([k,c])=>Object.keys(c).length);
+ let h=`<h2 style="font-size:24px!important">সব কার্ট</h2>`;
+ if(!entries.length)return h+'<div class="card" style="text-align:center;padding:34px!important"><div style="font-size:56px">🛒</div><b>কোনো কার্ট নেই</b><br><button onclick="nav(\'home\')">খাবার দেখুন</button></div>';
+ return h+entries.map(([rid,c])=>{const r=RESTS.find(x=>x.id===rid);const items=Object.values(c);
+  return `<div class="card"><b style="font-size:18px">${r?r.emoji:''} ${dfEsc(r?r.name:rid)}</b>
+  <div style="display:flex;gap:8px;margin:10px 0">${items.slice(0,5).map(i=>`<span class="thumb" style="width:54px!important;height:54px!important;font-size:28px!important">${dfImg(i)}</span>`).join('')}</div>
+  <div class="meta">${items.map(i=>dfEsc(i.name)+' ×'+i.qty).join(', ')}</div>
+  <div class="df-rowline"><span>সাবটোটাল</span><b>৳${dfCartSub(c)}</b></div>
+  <button class="df-bigbtn" onclick="CUR=RESTS.find(x=>x.id==='${rid}');CART=DF_CARTS['${rid}'];nav('cart')">কার্ট দেখুন (${items.reduce((a,i)=>a+i.qty,0)})</button></div>`}).join('')}
+function dfAccountHTML(){const u=typeof DF_USER!=='undefined'?DF_USER:null;
+ let h=`<div class="df-banner" style="min-width:100%;background:linear-gradient(120deg,#ea580c,#f59e0b)"><div><b>প্রথম অর্ডারে ৫০% ছাড়</b><span>কোড: DOORFAST50</span></div><span class="em">🎉</span></div>`;
+ if(u)h+=`<div class="card" style="text-align:center"><div style="font-size:52px">👤</div><b style="font-size:20px">${dfEsc(u.name)}</b><div class="meta">${dfEsc(u.phone||'')} ${u.email?'• '+dfEsc(u.email):''}</div></div>`;
+ else h+=`<button class="df-bigbtn" onclick="dfAcct()">সাইন আপ / লগইন করুন</button><div class="meta" style="text-align:center;margin:8px">Gmail OTP দিয়েও লগইন করা যাবে</div>`;
+ h+=`<h2>🎁 সুবিধা</h2>
+ <div class="df-acctrow" onclick="dfToast('DoorFast প্রো শীঘ্রই আসছে ইনশাআল্লাহ')"><span class="em">👑</span>DoorFast প্রো<span style="margin-left:auto">›</span></div>
+ <div class="df-acctrow" onclick="dfInvite()"><span class="em">🎁</span>বন্ধুদের আমন্ত্রণ জানান<span style="margin-left:auto">›</span></div>
+ <h2>সাধারণ</h2>
+ <div class="df-acctrow" onclick="nav('orders')"><span class="em">🧾</span>আমার অর্ডার<span style="margin-left:auto">›</span></div>
+ <div class="df-acctrow" onclick="dfLocationSheet()"><span class="em">📍</span>আমার ঠিকানা (${DF_ADDRS.length})<span style="margin-left:auto">›</span></div>
+ <div class="df-acctrow" onclick="dfInfo('সাহায্য কেন্দ্র','অর্ডার বা ডেলিভারি নিয়ে সমস্যা হলে এডমিনের সাথে যোগাযোগ করুন। ক্যাশ অন ডেলিভারি চালু আছে।')"><span class="em">❓</span>সাহায্য কেন্দ্র<span style="margin-left:auto">›</span></div>
+ <div class="df-acctrow" onclick="dfInfo('পার্টনার হোন','রেস্টুরেন্ট যোগ করতে চাইলে এডমিন প্যানেল থেকে Vendor অ্যাকাউন্ট খোলা যাবে।')"><span class="em">🏪</span>পার্টনার হোন<span style="margin-left:auto">›</span></div>
+ <div class="df-acctrow" onclick="dfInfo('ব্যবসার জন্য DoorFast','অফিস/ব্যবসার জন্য বড় অর্ডার করতে এডমিনের সাথে যোগাযোগ করুন।')"><span class="em">💼</span>ব্যবসার জন্য DoorFast<span style="margin-left:auto">›</span></div>
+ <div class="df-acctrow" onclick="dfInfo('শর্ত ও নীতি','শুধু ডেলিভারি জোনের ভেতরে অর্ডার করা যাবে। ক্যাশ অন ডেলিভারি। খাবারের দাম ও ফি অর্ডারের আগেই দেখানো হয়।')"><span class="em">📄</span>শর্ত ও নীতি<span style="margin-left:auto">›</span></div>
+ <div class="df-acctrow" onclick="nav('settings')"><span class="em">⚙️</span>সেটিংস<span style="margin-left:auto">›</span></div>
+ ${u?`<button class="gray" style="width:100%" onclick="dfAcct()">প্রোফাইল / পাসওয়ার্ড</button>`:''}
+ <div style="text-align:center;margin:26px 0" class="meta"><b style="color:var(--df);font-size:20px">DoorFast</b><br>Fast delivery, Right to Your Door<br>সংস্করণ ৪.০</div>`;
+ return h}
+function dfInfo(t,b){dfModal(`<h2>${t}</h2><p style="line-height:1.7">${b}</p><button class="df-bigbtn" onclick="dfClose()">ঠিক আছে</button>`)}
+function dfInvite(){const txt='DoorFast-এ প্রথম অর্ডারে ৫০% ছাড়! কোড: DOORFAST50 https://doorfast-server.vercel.app';
+ if(navigator.share)navigator.share({title:'DoorFast',text:txt}).catch(()=>{});else dfInfo('বন্ধুদের আমন্ত্রণ',txt)}
+function dfLocationSheet(){const zone=(ZONE||[]).find(z=>z.active);
+ dfModal(`<h2>📍 লোকেশন</h2><div class="meta">দেশ: সৌদি আরব • জোন: ${zone?dfEsc(zone.name):'জেদ্দা'} (${zone?zone.radiusKm:5} কিমি)</div>
+ <div class="df-acctrow" onclick="dfClose();gps()"><span class="em">🎯</span>আমার বর্তমান লোকেশন ব্যবহার করুন</div>
+ ${LOC?`<div class="card"><b>✅ বেছে নেওয়া লোকেশন</b><div class="meta">${dfEsc(LOC.label)}</div></div>`:''}
+ ${DF_ADDRS.map((a,i)=>`<div class="df-acctrow" onclick="dfClose();dfUseAddr(${i})"><span class="em">🏠</span><span><b>${dfEsc(a.label)}</b><br><span class="meta">${dfEsc(a.address)}</span></span></div>`).join('')}
+ <button class="df-bigbtn" onclick="dfMapPicker()">+ নতুন ঠিকানা যোগ করুন</button>
+ <button class="gray" style="width:100%;margin-top:8px" onclick="dfClose();testLoc(true)">টেস্ট: জোনের ভেতরে (জেদ্দা)</button>`)}
+function dfMapPicker(){const zone=(ZONE||[]).find(z=>z.active)||{lat:21.3161654,lng:39.2474133};
+ const start=LOC&&LOC.lat?LOC:zone;
+ dfModal(`<h2>📍 ম্যাপে পিন বসান</h2><div class="meta">ম্যাপ সরিয়ে পিনটা আপনার জায়গায় রাখুন। রাইডার এই পিনের লোকেশনেই ডেলিভারি দেবে।</div>
+ <div style="position:relative;margin:12px 0"><div id="dfmap"></div><div class="df-pin">📍</div></div>
+ <div id="dfpinmsg" class="meta"></div>
+ <label>ঠিকানার নাম</label><input id="adlabel" placeholder="বাসা / অফিস">
+ <label>ঠিকানা</label><input id="adaddr" placeholder="রাস্তা, এলাকা, জেদ্দা">
+ <label>ফ্লোর / ফ্ল্যাট (ঐচ্ছিক)</label><input id="adfloor" placeholder="৩য় তলা, ফ্ল্যাট ৫">
+ <label>নোট (ঐচ্ছিক)</label><input id="adnote" placeholder="গেটের সামনে কল দিবেন">
+ <button class="df-bigbtn" onclick="dfSaveAddr()">ঠিকানা সেভ করুন</button>`);
+ setTimeout(()=>{try{
+  if(!window.L){const l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);
+   const sc=document.createElement('script');sc.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';sc.onload=()=>dfInitMap(start);document.head.appendChild(sc)}
+  else dfInitMap(start)}catch(e){document.getElementById('dfpinmsg').textContent='ম্যাপ লোড হয়নি, ঠিকানা লিখে সেভ করুন।'}},80)}
+let DF_MAP=null;
+function dfInitMap(start){const el=document.getElementById('dfmap');if(!el||!window.L)return;
+ DF_MAP=L.map(el).setView([start.lat,start.lng],15);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(DF_MAP);
+ const zone=(ZONE||[]).find(z=>z.active);if(zone)L.circle([zone.lat,zone.lng],{radius:zone.radiusKm*1000,color:'#ea580c'}).addTo(DF_MAP);
+ const upd=()=>{const c=DF_MAP.getCenter();const m=document.getElementById('dfpinmsg');if(m)m.textContent='পিন: '+c.lat.toFixed(5)+', '+c.lng.toFixed(5)};
+ DF_MAP.on('move',upd);upd();setTimeout(()=>DF_MAP.invalidateSize(),200)}
+function dfSaveAddr(){const c=DF_MAP?DF_MAP.getCenter():((ZONE||[]).find(z=>z.active)||{lat:21.3161654,lng:39.2474133});
+ const a={label:document.getElementById('adlabel').value.trim()||'বাসা',address:document.getElementById('adaddr').value.trim(),
+ floor:document.getElementById('adfloor').value.trim(),note:document.getElementById('adnote').value.trim(),lat:c.lat,lng:c.lng};
+ if(!a.address){dfToast('ঠিকানা লিখুন');return}
+ DF_ADDRS.unshift(a);try{localStorage.setItem('df_addresses',JSON.stringify(DF_ADDRS))}catch(e){}
+ dfClose();dfUseAddr(0);checkZone()}
+function dfToast(m){let t=document.getElementById('dftoast');if(!t){t=document.createElement('div');t.id='dftoast';document.body.appendChild(t)}
+ t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
+/* overrides */
+const _dfOldRender=render;
+render=function(notice=''){let h=notice?`<div class="notice">${notice}</div>`:'';
+ if(VIEW==='home')h+=dfHomeHTML(false);
+ else if(VIEW==='grocery')h+=dfHomeHTML(true);
+ else if(VIEW==='search'){h+=`<h2>🔍 খুঁজুন</h2><div class="df-search">🔍<input id="dfsq" placeholder="DoorFast-এ খুঁজুন" value="${dfEsc(DF_SEARCH)}" oninput="DF_SEARCH=this.value;dfSearchRender(this)"></div><div id="dfsearchres"></div>
+  <div class="df-cats">${DF_CATS.map(c=>`<div class="df-cat" onclick="CAT='${c[0]}';nav('home')"><div class="cir">${c[1]}</div>${c[0]}</div>`).join('')}</div>`;
+  setTimeout(()=>{const i=document.getElementById('dfsq');if(i){i.focus();dfSearchRender(i)}},60)}
+ else if(VIEW==='menu'&&CUR)h+=dfMenuHTML();
+ else if(VIEW==='cart')h+=dfCartHTML();
+ else if(VIEW==='carts')h+=dfCartsHTML();
+ else if(VIEW==='account')h+=dfAccountHTML();
+ else if(VIEW==='orders'){h+=`<h2>🧾 আমার অর্ডার</h2><div id="olist">লোড হচ্ছে…</div>`;setTimeout(loadOrders,50)}
+ else if(VIEW==='settings'){h+=serverBox()+`<div class="card"><b>জোন:</b><br>${ZONE?ZONE.filter(z=>z.active).map(z=>`📍 ${z.name} (${z.radiusKm} km)`).join('<br>'):'জোন পাওয়া যায়নি'}</div>`}
+ else h+=dfHomeHTML(false);
+ $('app').innerHTML=h;
+ const navMap={home:'home',grocery:'grocery',search:'search',carts:'carts',cart:'carts',account:'account',menu:'home',orders:'account',settings:'account'};
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(navMap[VIEW]||'home')));
+ const totalCarts=Object.values(DF_CARTS).reduce((a,c)=>a+Object.values(c).reduce((x,i)=>x+i.qty,0),0);
+ const cb=$('cartbadge');if(cb)cb.textContent=totalCarts?` (${totalCarts})`:'';
+ const bar=document.getElementById('dfcartbar');
+ if(bar){const n=cartCount();if(n&&VIEW!=='cart'&&VIEW!=='carts'){bar.style.display='flex';bar.innerHTML=`<span>🛒 ${n}টি খাবার</span><b>৳${dfCartSub(CART)} • কার্ট দেখুন ›</b>`;bar.onclick=()=>nav('cart')}else bar.style.display='none'}};
+nav=function(v){VIEW=v;window.scrollTo(0,0);render()};
+openRest=function(id){CUR=RESTS.find(r=>r.id===id);if(!CUR)return;if(!CUR.open){dfToast('রেস্টুরেন্ট এখন বন্ধ আছে 🔒');return}
+ CART=DF_CARTS[id]||{};DF_MENU_CAT='সব';DF_MENU_Q='';VIEW='menu';window.scrollTo(0,0);render()};
+add=function(id,d){if(!CUR)return;const m=CUR.menu.find(x=>x.id===id);if(!m)return;
+ if(d>0&&m.available===false){dfToast('এই খাবার এখন নেই');return}
+ DF_CARTS[CUR.id]=DF_CARTS[CUR.id]||{};CART=DF_CARTS[CUR.id];
+ if(!CART[id])CART[id]={...m,qty:0,restaurantId:CUR.id};
+ CART[id].qty=Math.min(20,CART[id].qty+d);if(CART[id].qty<=0)delete CART[id];
+ if(!Object.keys(CART).length)delete DF_CARTS[CUR.id];
+ dfSaveCarts();render()};
+order=async function(){const btn=$('orderbtn');if(btn&&btn.disabled)return;
+ try{if(DF_FULFILL==='delivery'&&!LOC)throw new Error('আগে লোকেশন দিন');
+  const sel=LOC||{lat:21.3161654,lng:39.2474133,source:'test',label:'জেদ্দা'};
+  const customer={name:$('cname').value.trim(),phone:$('cphone').value.trim(),address:$('caddr').value.trim(),lat:sel.lat,lng:sel.lng,locationSource:sel.source||'gps',zoneId:sel.zoneId||null,locationLabel:sel.label};
+  if(!customer.name)throw new Error('আপনার নাম দিন');
+  if(!/^[+0-9][0-9 -]{9,14}$/.test(customer.phone))throw new Error('সঠিক মোবাইল নম্বর দিন');
+  if(DF_FULFILL==='delivery'&&!customer.address)throw new Error('ঠিকানা দিন');
+  if(!customer.address)customer.address='পিক-আপ (রেস্টুরেন্ট থেকে সংগ্রহ)';
+  if(btn){btn.disabled=true;btn.textContent='⏳ অর্ডার পাঠানো হচ্ছে…'}
+  localStorage.setItem('df_name',customer.name);localStorage.setItem('df_phone',customer.phone);localStorage.setItem('df_addr',customer.address);
+  const items=Object.values(CART).map(i=>({id:i.id,qty:i.qty}));
+  const rid=Object.values(CART)[0]?.restaurantId||CUR?.id;
+  const j=await api('/api/orders','POST',{customer,restaurantId:rid,items,fulfillment:DF_FULFILL,voucherCode:DF_VCODE||undefined,cutlery:DF_CUTLERY},localStorage.getItem('df_cust_token')||undefined);
+  delete DF_CARTS[rid];CART={};dfSaveCarts();DF_VCODE='';DF_VDISC=0;DF_VFREE=false;
+  alert('🎉 অর্ডার সফল! অর্ডার নম্বর #'+j.order.id+'\nসর্বমোট ৳'+j.order.total);VIEW='orders';render();
+ }catch(e){if(btn){btn.disabled=false;btn.textContent='পেমেন্ট ও ঠিকানা দেখুন'}const m=$('omsg');if(m)m.innerHTML=`<div class="notice err">❌ ${e.message}</div>`;else alert(e.message)}};
+/* bottom nav + cart bar */
+(function(){const navEl=document.querySelector('nav');
+ navEl.innerHTML=`<button data-v="home" onclick="nav('home')">🍽️<br>খাবার</button>
+ <button data-v="grocery" onclick="nav('grocery')">🧺<br>গ্রোসারি</button>
+ <button data-v="search" onclick="nav('search')">🔍<br>খুঁজুন</button>
+ <button data-v="carts" onclick="nav('carts')">🛒<br>কার্ট<span id="cartbadge"></span></button>
+ <button data-v="account" onclick="nav('account')">👤<br>অ্যাকাউন্ট</button>`;
+ if(!document.getElementById('dfcartbar')){const b=document.createElement('div');b.id='dfcartbar';document.body.appendChild(b)}
+ dfSyncCart();if(RESTS.length)render()})();
+</script>
 </body></html>
