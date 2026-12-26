@@ -141,7 +141,7 @@ let CUST_SUPPRESS=new Set();
 function custActive(o){return o&&!['delivered','cancelled','rejected'].includes(o.status)}
 function setCustMsg(id,m){CUST_MSG=m;const e=$('custshare-'+escId(id));if(e)e.innerHTML=m}
 async function pushCustLocation(){if(!CUST_ORDER||!CUST_POS)return;
- try{await api('/api/order-location/customer','POST',{orderId:CUST_ORDER,phone:localStorage.getItem('df_phone')||'',lat:CUST_POS.lat,lng:CUST_POS.lng});
+ try{await api('/api/order-location/customer','POST',{orderId:CUST_ORDER,lat:CUST_POS.lat,lng:CUST_POS.lng},localStorage.getItem('df_cust_token')||'');
   CUST_LAST_SENT=Date.now();
   setCustMsg(CUST_ORDER,'🟢 লাইভ লোকেশন চালু আছে — রাইডার ম্যাপে আপনাকে দেখতে পাচ্ছে।<br>শেষ পাঠানো: '+new Date(CUST_LAST_SENT).toLocaleTimeString('bn-BD'));
   if(MARKERS[CUST_ORDER]&&MARKERS[CUST_ORDER].customer)MARKERS[CUST_ORDER].customer.setLatLng([CUST_POS.lat,CUST_POS.lng]);
@@ -162,7 +162,7 @@ function stopCustShare(notifyServer){const id=CUST_ORDER;
  CUST_WATCH=null;if(CUST_TIMER){clearInterval(CUST_TIMER);CUST_TIMER=null}
  CUST_ORDER=null;CUST_LAST_SENT=0;
  if(id){CUST_SUPPRESS.add(id);
-  if(notifyServer)api('/api/order-location/customer','POST',{orderId:id,phone:localStorage.getItem('df_phone')||'',stop:true}).catch(()=>{});
+  if(notifyServer)api('/api/order-location/customer','POST',{orderId:id,stop:true},localStorage.getItem('df_cust_token')||'').catch(()=>{});
   setCustMsg(id,'লাইভ লোকেশন বন্ধ আছে। রাইডার যাতে সহজে খুঁজে পায়, চালু রাখলে ভালো হয়।');
   const b=$('custbtn-'+escId(id));if(b){b.textContent='📍 আমার লাইভ লোকেশন দিন';b.className='green';b.onclick=()=>startCustShare(id)}}}
 function toggleCustAuto(cb){CUST_AUTO=cb.checked;localStorage.setItem('df_cust_share_auto',CUST_AUTO?'1':'0');
@@ -198,7 +198,7 @@ function dfRiderCard(o){const active=custActive(o);if(!active)return '';
 async function updateLiveMaps(){for(const id of Object.keys(MAPS)){await fetchLive(id)}}
 async function fetchLive(id){const st=$('livest-'+escId(id));if(!st)return;
  const rl=$('riderlive-'+escId(id));
- try{const j=await api('/api/order-location?id='+encodeURIComponent(id)+'&phone='+encodeURIComponent(localStorage.getItem('df_phone')||''));
+ try{const j=await api('/api/order-location?id='+encodeURIComponent(id),'GET',null,localStorage.getItem('df_cust_token')||'');
   const loc=j.location||j.riderLocation;
   const cust=j.customerLocation?{lat:+j.customerLocation.lat,lng:+j.customerLocation.lng}:j.customer;
   const ord=DF_TRK_ORDERS[id]||{};
@@ -258,7 +258,7 @@ function dfOrderSteps(o){if(!o||o.status==='cancelled'||o.status==='rejected')re
   return '<div class="df-ostep '+cls+'"><span class="dot">'+icon+'</span><span><b>'+s[0]+'</b><small>'+s[1]+'</small></span></div>'}).join('')+'</div>'}
 async function loadOrders(){const phone=localStorage.getItem('df_phone');const el=$('olist');if(!el)return;
  if(!phone){el.innerHTML='<div class="card">আগে অর্ডার করুন, তারপর এখানে দেখা যাবে।</div>';return}
- try{const j=await api('/api/orders?phone='+encodeURIComponent(phone));if(window.dfMarkUpdated)dfMarkUpdated();
+ try{const j=await api('/api/orders?phone='+encodeURIComponent(phone),'GET',null,localStorage.getItem('df_cust_token')||'');if(window.dfMarkUpdated)dfMarkUpdated();
  const sig=j.orders.map(o=>o.id+':'+o.status+':'+(o.riderId||'')).join('|');
  if(sig===ORD_SIG&&el.querySelector('.card')){j.orders.forEach(o=>{DF_TRK_ORDERS[o.id]=o});updateLiveMaps();
    if(CUST_ORDER&&!j.orders.some(o=>o.id===CUST_ORDER&&custActive(o)))stopCustShare(false);
@@ -451,7 +451,7 @@ function register(){
   if(!window.DoorFastNative||!DoorFastNative.getFcmToken)return;
   var ft=DoorFastNative.getFcmToken();if(!ft)return;
   var t=tok(),ph=phone();
-  if(!t&&!(ROLE==='customer'&&ph))return;
+  if(!t)return; // DF-SEC: push registration needs login
   var key=ft+'|'+t+'|'+ph;if(key===lastKey)return;lastKey=key;
   var h={'Content-Type':'application/json'};if(t)h['x-token']=t;
   fetch(base()+'/api/push/register',{method:'POST',headers:h,body:JSON.stringify({token:ft,role:ROLE,phone:ph})})

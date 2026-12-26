@@ -712,7 +712,7 @@ control:{maintenance:{on:false,message:''},version:{latest:'',min:'',message:'',
 var CFG=DEF; try{var c=JSON.parse(localStorage.getItem('df_cfg')||'null'); if(c&&c.design)CFG=c;}catch(e){}
 window.DF_DESIGN=CFG.design; window.DF_CONTROL=CFG.control;
 function server(){var s=localStorage.getItem('df_server'); if(s&&!/10\.0\.2\.2|localhost|127\.0\.0\.1|192\.168\./.test(s))return s.replace(/\/$/,'');
- if(location.protocol.indexOf('http')===0&&location.host)return location.origin; return 'https://doorfast-server.vercel.app';}
+ if(location.protocol.indexOf('http')===0&&location.host)return location.origin; return '';}
 function shade(hex,amt){var n=parseInt(hex.slice(1),16),r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;
  r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b));
  return '#'+((r<<16)|(g<<8)|b).toString(16).padStart(6,'0');}

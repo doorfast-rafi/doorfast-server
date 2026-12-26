@@ -200,7 +200,8 @@ function clientIp(req){if(process.env.VERCEL||process.env.TRUST_PROXY==='1'){
 const RL_RULES=[[/^\/api\/(auth\/login|login)$/,30,900],[/^\/api\/auth\/register$/,20,3600],
  [/^\/api\/otp\/(send|email\/send)$/,20,3600],[/^\/api\/otp\/(verify|email\/verify|firebase)$/,40,900],
  [/^\/api\/auth\/admin\/otp-(verify|resend)$/,20,900],[/^\/api\/auth\/change-password$/,20,900],
- [/^\/api\/push\/register$/,60,3600],[/^\/api\/voucher\/check$/,60,900]];
+ [/^\/api\/push\/register$/,60,3600],[/^\/api\/voucher\/check$/,60,900],
+ [/^\/api\/orders$/,60,3600],[/^\/api\/chat$/,120,900],[/^\/api\/order-location\/customer$/,120,900]];
 function rateLimitRetry(req,p){const i=RL_RULES.findIndex(r=>r[0].test(p));if(i<0)return 0;
  const[,max,win]=RL_RULES[i],now=Date.now(),key=i+'|'+clientIp(req);
  let e=RL.get(key);if(!e||now-e.start>=win*1000){e={start:now,count:0};RL.set(key,e)}
@@ -314,9 +315,7 @@ function notifMatcher(req,guestPhone){
      return n=>n.toRole==='customer'&&(n.toId===sess.id||(ph&&n.toPhone===ph))}
    if(sess.role==='admin')return n=>n.toRole==='admin';
    return n=>n.toRole===sess.role&&n.toId===String(sess.id)}
- const ph=normPhone(guestPhone||'');
- if(validPhone(ph))return n=>n.toRole==='customer'&&n.toPhone===ph;
- return null}
+ return null} // DF-SEC: notifications login-only, no phone-number bypass
 
 
 // ---- FCM পুশ নোটিফিকেশন (অ্যাপ বন্ধ থাকলেও) ----
@@ -552,8 +551,8 @@ const handler=async(req,res)=>{
     const vc=voucherCalc(b.code,sub,fee,b.phone,sess&&sess.role==='customer'?sess.id:null);if(vc.err)return send(res,400,{ok:false,message:vc.err});
     return send(res,200,{ok:true,code:vc.voucher.code,desc:vc.voucher.desc,discount:vc.discount,freeDel:vc.freeDel,message:'ভাউচার যোগ হয়েছে ✅'})}
   if(p==='/api/restaurants')return send(res,200,{restaurants:data.restaurants.filter(r=>!r.blocked).map(r=>pubRest(r))});
-  if(p==='/api/vendors')return send(res,200,{vendors:data.restaurants.map(r=>({id:r.id,name:r.name,open:r.open}))});
-  if(p==='/api/riders')return send(res,200,{riders:data.riders.map(r=>({id:r.id,name:r.name,active:r.active}))});
+  if(p==='/api/vendors')return send(res,200,{vendors:data.restaurants.filter(r=>!r.blocked).map(r=>({id:r.id,name:r.name,open:r.open}))});
+  if(p==='/api/riders')return send(res,200,{riders:data.riders.filter(r=>r.active&&!r.blocked).map(r=>({id:r.id,name:r.name,active:r.active}))});
 
   if(p==='/api/auth/register'&&req.method==='POST'){const b=await body(req);
     const phone=normPhoneIntl(b.phone);
@@ -779,11 +778,7 @@ const handler=async(req,res)=>{
       else if(role==='rider'){const r=data.riders.find(x=>x.id===sess.id);toId=sess.id;phone=r?r.phone:''}
       else if(role==='admin'){toId='admin'}
       else return send(res,400,{ok:false,message:'ভুল অ্যাকাউন্ট ধরন'})}
-    else{role=b.role||'customer';
-      if(role!=='customer')return send(res,401,{ok:false,message:'আগে লগইন করুন'});
-      phone=normPhoneIntl(b.phone);
-      if(!validOtpPhone(phone))return send(res,400,{ok:false,message:'সঠিক মোবাইল নম্বর দিন'});
-      toId=phone}
+    else return send(res,401,{ok:false,message:'আগে লগইন করুন'}); // DF-SEC: push token login-only
     data.pushTokens=(data.pushTokens||[]).filter(t=>t.token!==token);
     data.pushTokens.unshift({token,role,toId:String(toId||''),phone:phone?normPhoneIntl(phone):'',updatedAt:new Date().toISOString()});
     if(data.pushTokens.length>5000)data.pushTokens=data.pushTokens.slice(0,5000);
@@ -836,15 +831,21 @@ const handler=async(req,res)=>{
     const o={customerId:acct?acct.id:null,id:'DF'+Date.now().toString().slice(-6)+Math.floor(Math.random()*90+10),restaurantId:r.id,restaurantName:r.name,customer:b.customer,items,subtotal:sub,deliveryFee:fee,discount,platformFee,vat,voucherCode,fulfillment,cutlery:!!b.cutlery,total:Math.max(0,sub-discount+fee+platformFee+vat),paymentMethod,paymentStatus:paymentMethod==='online'?'paid':'collect',payment:paymentMethod==='online'?'অনলাইন পেমেন্ট':'ক্যাশ অন ডেলিভারি',paidAt:paymentMethod==='online'?new Date().toISOString():null,status:'new',riderId:null,riderName:null,zoneId:z.zone.id,zoneName:z.zone.name,createdAt:new Date().toISOString(),history:[{status:'new',at:new Date().toISOString()}]};
     data.orders.unshift(o);notifyVendor(o,'🔔 নতুন অর্ডার এসেছে',orderBrief(o)+' • '+(o.customer.name||'')+' • '+(o.customer.address||''));notifyAdmin(o,'🔔 নতুন অর্ডার',orderBrief(o));notifyCustomer(o,'🎉 অর্ডার সফল হয়েছে',orderBrief(o)+' — রেস্টুরেন্টের গ্রহণের অপেক্ষায়।');await save();return send(res,201,{ok:true,order:pubOrder(o),message:'অর্ডার সফল হয়েছে 🎉'})}
   if(p==='/api/orders'&&req.method==='GET'){const phone=u.searchParams.get('phone'),id=u.searchParams.get('id');
-    if(!id&&!phone)return send(res,400,{ok:false,message:'অর্ডার নম্বর অথবা মোবাইল নম্বর দিন'});
-    let list=data.orders;if(id)list=list.filter(o=>o.id===id);if(phone)list=list.filter(o=>phoneEq(o.customer&&o.customer.phone,phone));
-    return send(res,200,{orders:list.slice(0,100).map(o=>pubOrder(o))})}
+    const sess=auth(req);if(!sess)return send(res,401,{ok:false,message:'অর্ডার দেখতে লগইন করুন'}); // DF-SEC: no unauthenticated order dump
+    let list=data.orders;
+    if(sess.role==='customer'){const u2=(data.users||[]).find(x=>x.id===sess.id);
+      list=list.filter(o=>o.customerId===sess.id||(u2&&u2.phone&&phoneEq(o.customer&&o.customer.phone,u2.phone)))}
+    else if(sess.role==='vendor')list=list.filter(o=>o.restaurantId===sess.id);
+    else if(sess.role==='rider')list=list.filter(o=>o.riderId===sess.id);
+    else if(sess.role!=='admin')return send(res,403,{ok:false,message:'অনুমতি নেই'});
+    if(id)list=list.filter(o=>o.id===id);if(phone)list=list.filter(o=>phoneEq(o.customer&&o.customer.phone,phone));
+    return send(res,200,{orders:list.slice(0,100).map(o=>pubOrder(o,sess))})}
   if(p==='/api/order-location/customer'&&req.method==='POST'){if(!feat('liveLocation'))return send(res,403,{ok:false,message:'লাইভ লোকেশন এখন বন্ধ আছে'});const b=await body(req);
     const o=data.orders.find(x=>x.id===b.orderId);
     if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
-    const norm=v=>String(v||'').replace(/[^0-9]/g,'').replace(/^880/,'0');
-    if(!b.phone||norm(b.phone)!==norm(o.customer&&o.customer.phone))
-      return send(res,403,{ok:false,message:'মোবাইল নম্বর মিলছে না, লাইভ লোকেশন দেওয়া যায়নি। অর্ডারের মোবাইল নম্বরটাই ব্যবহার করুন।'});
+    const sess=auth(req);const acct=sess&&sess.role==='customer'?(data.users||[]).find(x=>x.id===sess.id):null;
+    if(!acct||!(o.customerId===sess.id||(acct.phone&&phoneEq(o.customer&&o.customer.phone,acct.phone))))
+      return send(res,403,{ok:false,message:'লাইভ লোকেশন দিতে নিজের অ্যাকাউন্টে লগইন করুন।'}); // DF-SEC
     if(b.stop){o.customerLocation=null;await save();return send(res,200,{ok:true,message:'লাইভ লোকেশন বন্ধ করা হয়েছে'})}
     if(['delivered','cancelled','rejected'].includes(o.status))
       return send(res,400,{ok:false,message:'অর্ডার শেষ হয়ে গেছে, লাইভ লোকেশন আর লাগবে না।'});
@@ -853,11 +854,12 @@ const handler=async(req,res)=>{
     o.customerLocation={lat,lng,updatedAt:new Date().toISOString()};await save();
     return send(res,200,{ok:true,customerLocation:freshCustomerLoc(o),message:'আপনার লাইভ লোকেশন রাইডার দেখতে পাচ্ছে 📍'})}
   if((p==='/api/order-location'||/^\/api\/orders\/[^/]+\/location$/.test(p))&&req.method==='GET'){
+    const sess=auth(req);if(!sess)return send(res,401,{ok:false,location:null,message:'লাইভ লোকেশন দেখতে লগইন করুন'}); // DF-SEC
     const id=u.searchParams.get('id')||decodeURIComponent(p.split('/')[3]||'');
     const o=data.orders.find(x=>x.id===id);
     if(!o)return send(res,404,{ok:false,location:null,message:'অর্ডার পাওয়া যায়নি'});
-    const sess=auth(req);const ph=u.searchParams.get('phone')||'';
-    const allowed=sess&&(sess.role==='admin'||(sess.role==='customer'&&o.customerId===sess.id)||(sess.role==='vendor'&&o.restaurantId===sess.id)||(sess.role==='rider'&&o.riderId===sess.id))||(ph&&phoneEq(o.customer&&o.customer.phone,ph));
+    const acct=sess&&sess.role==='customer'?(data.users||[]).find(x=>x.id===sess.id):null;
+    const allowed=sess&&(sess.role==='admin'||(sess.role==='customer'&&(o.customerId===sess.id||(acct&&acct.phone&&phoneEq(o.customer&&o.customer.phone,acct.phone))))||(sess.role==='vendor'&&o.restaurantId===sess.id)||(sess.role==='rider'&&o.riderId===sess.id)); // DF-SEC: live location login-only
     if(!allowed)return send(res,401,{ok:false,location:null,message:'লাইভ লোকেশন দেখতে লগইন করুন'});
     const zone=data.zones.find(z=>z.id===o.zoneId);
     const cl=freshCustomerLoc(o);
@@ -886,15 +888,16 @@ const handler=async(req,res)=>{
     return send(res,200,{ok:true,changed,unread:list.filter(n=>!n.read).length})}
   // order chat: rider <-> vendor এবং rider <-> customer (আলাদা channel)
   if(p==='/api/chat'&&(req.method==='GET'||req.method==='POST')){const s=auth(req);
+    if(!s)return send(res,401,{ok:false,message:'চ্যাট করতে লগইন করুন'}); // DF-SEC
     const b=req.method==='POST'?await body(req):{};const oid=b.orderId||u.searchParams.get('orderId');
     const o=data.orders.find(x=>x.id===oid);if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
     let role=null,fromId='',fromName='';
     if(s&&s.role==='vendor'&&o.restaurantId===s.id){role='vendor';fromId=String(s.id);fromName=s.name||'Vendor'}
     else if(s&&s.role==='rider'&&o.riderId===s.id){role='rider';fromId=String(s.id);fromName=s.name||'রাইডার'}
-    else{const ph=normPhone(b.phone||u.searchParams.get('phone')||'');
-      const custAcct=s&&s.role==='customer'&&o.customerId&&o.customerId===s.id;
-      if(custAcct||(ph&&validPhone(ph)&&ph===normPhone(o.customer&&o.customer.phone))){role='customer';fromId=String((s&&s.id)||ph);fromName=(o.customer&&o.customer.name)||'কাস্টমার'}}
-    if(!role)return send(res,403,{ok:false,message:'এই অর্ডারের চ্যাট আপনার নয়। অর্ডারের মোবাইল নম্বর দিয়ে চেষ্টা করুন।'});
+    else{const acct=s&&s.role==='customer'?(data.users||[]).find(x=>x.id===s.id):null;
+      const custAcct=s&&s.role==='customer'&&(o.customerId===s.id||(acct&&acct.phone&&phoneEq(o.customer&&o.customer.phone,acct.phone)));
+      if(custAcct){role='customer';fromId=String(s.id);fromName=(o.customer&&o.customer.name)||'কাস্টমার'}} // DF-SEC: chat login-only
+    if(!role)return send(res,403,{ok:false,message:'এই অর্ডারের চ্যাট আপনার নয়। নিজের অ্যাকাউন্টে লগইন করে চেষ্টা করুন।'});
     let channel=b.channel||u.searchParams.get('channel')||(role==='customer'?'customer':'vendor');
     if(!['vendor','customer'].includes(channel))channel='vendor';
     if(role==='vendor'&&channel!=='vendor')return send(res,403,{ok:false,message:'Vendor শুধু রাইডারের সাথে চ্যাট করতে পারবে'});
