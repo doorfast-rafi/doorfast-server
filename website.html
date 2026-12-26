@@ -481,6 +481,33 @@ main{max-width:720px;padding-bottom:110px!important}
 .df-acctrow .em{font-size:24px;width:38px;text-align:center}
 #dfmap{height:320px;border-radius:20px;z-index:0}
 .df-pin{position:absolute;left:50%;top:42%;transform:translate(-50%,-100%);font-size:44px;z-index:500;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}
+#dfpicker{position:fixed;inset:0;z-index:400;background:#e8eef2;font-family:inherit}
+#dfpickmap{position:absolute;inset:0;z-index:0}
+#dfpicker .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.7)}
+.dfp-close{position:absolute;top:18px;left:16px;z-index:600;width:46px;height:46px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 10px rgba(0,0,0,.25);font-size:22px;color:#222;cursor:pointer}
+.dfp-pinwrap{position:absolute;left:50%;top:42%;z-index:500;transform:translate(-50%,-100%);pointer-events:none;text-align:center}
+.dfp-pin{width:52px;height:52px;margin:0 auto;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35));transition:transform .18s}
+.dfp-pinwrap.drag .dfp-pin{transform:translateY(-14px) scale(1.06)}
+.dfp-pinwrap.bounce .dfp-pin{animation:dfpbounce .45s ease}
+@keyframes dfpbounce{0%{transform:translateY(-16px)}55%{transform:translateY(2px)}75%{transform:translateY(-5px)}100%{transform:translateY(0)}}
+.dfp-shadow{width:18px;height:6px;margin:-4px auto 0;border-radius:50%;background:rgba(0,0,0,.35);filter:blur(1px)}
+.dfp-sat{position:absolute;left:16px;bottom:calc(252px + env(safe-area-inset-bottom));z-index:600;width:62px;height:62px;border-radius:10px;border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer;background:linear-gradient(135deg,#3d5a3a,#7a8b4f 45%,#b8a77a 70%,#4a6b8a);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;text-shadow:0 1px 2px #000}
+.dfp-target{position:absolute;right:16px;bottom:calc(252px + env(safe-area-inset-bottom));z-index:600;width:58px;height:58px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 12px rgba(0,0,0,.28);font-size:27px;color:#ea580c;cursor:pointer}
+.dfp-sheet{position:absolute;left:0;right:0;bottom:0;z-index:700;background:#fff;border-radius:26px 26px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.18);padding:10px 20px calc(18px + env(safe-area-inset-bottom));max-height:86vh;overflow:auto}
+.dfp-handle{width:44px;height:5px;border-radius:3px;background:#ddd;margin:2px auto 14px}
+.dfp-area{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:700;color:#1c1c1e}
+.dfp-area .ic{font-size:24px;color:#333}.dfp-area .pen{margin-left:auto;font-size:20px;color:#555;background:none;border:0;cursor:pointer}
+.dfp-info{background:#e8f1fb;border-radius:14px;padding:16px;margin:16px 0;display:flex;gap:12px;font-size:16px;line-height:1.45;color:#243447}
+.dfp-info .i{flex:none;width:24px;height:24px;border-radius:50%;background:#2f5d8a;color:#fff;text-align:center;font-weight:700;line-height:24px}
+.dfp-warn{background:#fff3e0;border:1px solid #f5b26b;color:#8a4b00;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:15px;line-height:1.45}
+.dfp-big{width:100%;background:#ea580c;color:#fff;border:0;border-radius:16px;padding:19px;font-size:19px;font-weight:700;cursor:pointer;box-shadow:0 6px 16px rgba(234,88,12,.35)}
+.dfp-big:active{transform:scale(.99)}
+.dfp-form label{display:block;font-weight:600;margin:14px 0 6px}
+.dfp-form input,.dfp-form textarea{width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:16px;font-family:inherit}
+.dfp-chips{display:flex;gap:8px}.dfp-chip{padding:9px 18px;border-radius:999px;border:1.5px solid #ddd;background:#fff;font-weight:600;cursor:pointer}
+.dfp-chip.on{background:#10243a;color:#fff;border-color:#10243a}
+.dfp-back{background:none;border:0;font-size:17px;font-weight:700;cursor:pointer;padding:4px 0;color:#10243a}
+
 nav button{font-size:12px!important}
 </style>
 <script>
@@ -702,33 +729,91 @@ function dfLocationSheet(){const zone=(ZONE||[]).find(z=>z.active);
  ${DF_ADDRS.map((a,i)=>`<div class="df-acctrow" onclick="dfClose();dfUseAddr(${i})"><span class="em">🏠</span><span><b>${dfEsc(a.label)}</b><br><span class="meta">${dfEsc(a.address)}</span></span></div>`).join('')}
  <button class="df-bigbtn" onclick="dfMapPicker()">+ নতুন ঠিকানা যোগ করুন</button>
  <button class="gray" style="width:100%;margin-top:8px" onclick="dfClose();testLoc(true)">টেস্ট: জোনের ভেতরে (জেদ্দা)</button>`)}
-function dfMapPicker(){const zone=(ZONE||[]).find(z=>z.active)||{lat:21.3161654,lng:39.2474133};
- const start=LOC&&LOC.lat?LOC:zone;
- dfModal(`<h2>📍 ম্যাপে পিন বসান</h2><div class="meta">ম্যাপ সরিয়ে পিনটা আপনার জায়গায় রাখুন। রাইডার এই পিনের লোকেশনেই ডেলিভারি দেবে।</div>
- <div style="position:relative;margin:12px 0"><div id="dfmap"></div><div class="df-pin">📍</div></div>
- <div id="dfpinmsg" class="meta"></div>
- <label>ঠিকানার নাম</label><input id="adlabel" placeholder="বাসা / অফিস">
- <label>ঠিকানা</label><input id="adaddr" placeholder="রাস্তা, এলাকা, জেদ্দা">
- <label>ফ্লোর / ফ্ল্যাট (ঐচ্ছিক)</label><input id="adfloor" placeholder="৩য় তলা, ফ্ল্যাট ৫">
- <label>নোট (ঐচ্ছিক)</label><input id="adnote" placeholder="গেটের সামনে কল দিবেন">
- <button class="df-bigbtn" onclick="dfSaveAddr()">ঠিকানা সেভ করুন</button>`);
- setTimeout(()=>{try{
-  if(!window.L){const l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);
-   const sc=document.createElement('script');sc.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';sc.onload=()=>dfInitMap(start);document.head.appendChild(sc)}
-  else dfInitMap(start)}catch(e){document.getElementById('dfpinmsg').textContent='ম্যাপ লোড হয়নি, ঠিকানা লিখে সেভ করুন।'}},80)}
-let DF_MAP=null;
-function dfInitMap(start){const el=document.getElementById('dfmap');if(!el||!window.L)return;
- DF_MAP=L.map(el).setView([start.lat,start.lng],15);
- L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(DF_MAP);
- const zone=(ZONE||[]).find(z=>z.active);if(zone)L.circle([zone.lat,zone.lng],{radius:zone.radiusKm*1000,color:'#ea580c'}).addTo(DF_MAP);
- const upd=()=>{const c=DF_MAP.getCenter();const m=document.getElementById('dfpinmsg');if(m)m.textContent='পিন: '+c.lat.toFixed(5)+', '+c.lng.toFixed(5)};
- DF_MAP.on('move',upd);upd();setTimeout(()=>DF_MAP.invalidateSize(),200)}
-function dfSaveAddr(){const c=DF_MAP?DF_MAP.getCenter():((ZONE||[]).find(z=>z.active)||{lat:21.3161654,lng:39.2474133});
- const a={label:document.getElementById('adlabel').value.trim()||'বাসা',address:document.getElementById('adaddr').value.trim(),
+let DF_PICK=null,DF_PICK_AREA='',DF_PICK_ADDR='',DF_PICK_SAT=false,DF_PICK_GEO_T=null;
+function dfEn(){try{return localStorage.getItem('df_lang')==='en'}catch(e){return false}}
+function dfT(bn,en){return dfEn()?en:bn}
+function dfHavKm(a,b,c,d){const R=6371,t=x=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function dfMapPicker(){const zone=(ZONE||[]).find(z=>z.active)||{lat:21.3161654,lng:39.2474133,radiusKm:5,name:'জেদ্দা'};
+ const start=LOC&&LOC.lat&&LOC.source!=='test'?LOC:zone;
+ let el=document.getElementById('dfpicker');if(el)el.remove();
+ el=document.createElement('div');el.id='dfpicker';
+ el.innerHTML=`<div id="dfpickmap"></div>
+ <button class="dfp-close" onclick="dfClosePicker()" aria-label="Close">✕</button>
+ <div class="dfp-pinwrap" id="dfppin"><svg class="dfp-pin" viewBox="0 0 52 52"><path d="M26 50C26 50 6 32 6 19A20 20 0 1 1 46 19C46 32 26 50 26 50Z" fill="#ea580c"/><circle cx="26" cy="19" r="8.5" fill="#fff"/><circle cx="26" cy="19" r="4" fill="#ea580c"/></svg><div class="dfp-shadow"></div></div>
+ <button class="dfp-sat" id="dfpsat" onclick="dfPickSat()">${dfT('স্যাটেলাইট','Satellite')}</button>
+ <button class="dfp-target" onclick="dfPickMine()" aria-label="My location">◎</button>
+ <div class="dfp-sheet" id="dfpsheet">${dfPickSheetHTML()}</div>`;
+ document.body.appendChild(el);document.body.style.overflow='hidden';
+ const boot=()=>dfInitPickMap(start,zone);
+ if(!window.L){const l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);
+  const sc=document.createElement('script');sc.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';sc.onload=boot;sc.onerror=()=>{const a=document.getElementById('dfparea');if(a)a.textContent=dfT('ম্যাপ লোড হয়নি','Map failed to load')};document.head.appendChild(sc)}
+ else boot()}
+function dfPickSheetHTML(){return `<div class="dfp-handle"></div>
+ <div class="dfp-area"><span class="ic">📍</span><span id="dfparea">${dfT('লোকেশন খোঁজা হচ্ছে…','Finding location…')}</span>
+ <button class="pen" onclick="dfPickForm()" aria-label="Edit">✎</button></div>
+ <div class="dfp-info"><span class="i">i</span><span>${dfT('রাইডার এই পিনের লোকেশনেই ডেলিভারি দেবে। পরের পেজে লেখা ঠিকানা বদলাতে পারবেন।','Your rider will deliver to the pinned location. You can edit your written address on the next page.')}</span></div>
+ <div id="dfpwarn"></div>
+ <button class="dfp-big" onclick="dfPickForm()">${dfT('ঠিকানার বিবরণ যোগ করুন','Add address details')}</button>`}
+function dfInitPickMap(start,zone){const el=document.getElementById('dfpickmap');if(!el||!window.L)return;
+ if(DF_PICK){try{DF_PICK.remove()}catch(e){}DF_PICK=null}
+ DF_PICK=L.map(el,{zoomControl:false,attributionControl:true}).setView([start.lat,start.lng],16);
+ DF_PICK._street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
+ DF_PICK._sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'});
+ (DF_PICK_SAT?DF_PICK._sat:DF_PICK._street).addTo(DF_PICK);
+ if(zone&&zone.radiusKm)L.circle([zone.lat,zone.lng],{radius:zone.radiusKm*1000,color:'#ea580c',weight:2,fillColor:'#ea580c',fillOpacity:.07}).addTo(DF_PICK);
+ const pin=document.getElementById('dfppin');
+ DF_PICK.on('movestart',()=>{if(pin){pin.classList.add('drag');pin.classList.remove('bounce')}});
+ DF_PICK.on('moveend',()=>{if(pin){pin.classList.remove('drag');pin.classList.remove('bounce');void pin.offsetWidth;pin.classList.add('bounce')}dfPickUpdate(zone)});
+ setTimeout(()=>{if(DF_PICK)DF_PICK.invalidateSize()},150);
+ dfPickUpdate(zone)}
+function dfPickUpdate(zone){if(!DF_PICK)return;const c=DF_PICK.getCenter();
+ const w=document.getElementById('dfpwarn');
+ if(w&&zone){const d=dfHavKm(c.lat,c.lng,zone.lat,zone.lng);
+  w.innerHTML=d>zone.radiusKm?`<div class="dfp-warn">⚠️ ${dfT('এই লোকেশন আমাদের ডেলিভারি জোনের বাইরে','This location is outside our delivery zone')} (${dfEsc(zone.name||'জেদ্দা')}, ${zone.radiusKm} ${dfT('কিমি','km')}) — ${d.toFixed(1)} ${dfT('কিমি দূরে। জোনের ভেতরে পিন বসান।','km away. Move the pin inside the zone.')}</div>`:''}
+ clearTimeout(DF_PICK_GEO_T);
+ DF_PICK_GEO_T=setTimeout(()=>{const cc=DF_PICK?DF_PICK.getCenter():c;
+  fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${cc.lat}&lon=${cc.lng}&zoom=16&accept-language=${dfEn()?'en':'bn,en'}`)
+  .then(r=>r.json()).then(j=>{const a=j.address||{};
+   DF_PICK_AREA=a.suburb||a.neighbourhood||a.quarter||a.city_district||a.town||a.village||a.city||a.county||'জেদ্দা';
+   DF_PICK_ADDR=j.display_name||DF_PICK_AREA;
+   const el=document.getElementById('dfparea');if(el)el.textContent=DF_PICK_AREA})
+  .catch(()=>{DF_PICK_AREA='জেদ্দা';DF_PICK_ADDR='জেদ্দা ('+cc.lat.toFixed(5)+', '+cc.lng.toFixed(5)+')';
+   const el=document.getElementById('dfparea');if(el)el.textContent=DF_PICK_AREA})},450)}
+function dfPickSat(){if(!DF_PICK)return;DF_PICK_SAT=!DF_PICK_SAT;
+ if(DF_PICK_SAT){DF_PICK.removeLayer(DF_PICK._street);DF_PICK._sat.addTo(DF_PICK)}else{DF_PICK.removeLayer(DF_PICK._sat);DF_PICK._street.addTo(DF_PICK)}
+ const b=document.getElementById('dfpsat');if(b)b.textContent=DF_PICK_SAT?dfT('ম্যাপ','Map'):dfT('স্যাটেলাইট','Satellite')}
+function dfPickMine(){if(!navigator.geolocation){dfToast(dfT('লোকেশন পাওয়া যাচ্ছে না','Location unavailable'));return}
+ navigator.geolocation.getCurrentPosition(p=>{if(DF_PICK)DF_PICK.flyTo([p.coords.latitude,p.coords.longitude],16,{duration:.8})},
+ ()=>dfToast(dfT('লোকেশন অনুমতি পাওয়া যায়নি','Location permission denied')),{timeout:8000,enableHighAccuracy:true})}
+function dfPickForm(){const sh=document.getElementById('dfpsheet');if(!sh)return;
+ const c=DF_PICK?DF_PICK.getCenter():{lat:21.3161654,lng:39.2474133};
+ const zone=(ZONE||[]).find(z=>z.active);const out=zone&&dfHavKm(c.lat,c.lng,zone.lat,zone.lng)>zone.radiusKm;
+ sh.innerHTML=`<div class="dfp-handle"></div><button class="dfp-back" onclick="dfPickBack()">← ${dfT('ম্যাপে ফিরুন','Back to map')}</button>
+ <div class="dfp-area" style="margin-top:6px"><span class="ic">📍</span><span>${dfEsc(DF_PICK_AREA||'জেদ্দা')}</span></div>
+ ${out?`<div class="dfp-warn" style="margin-top:14px">⚠️ ${dfT('এই লোকেশন ডেলিভারি জোনের বাইরে — অর্ডার করা যাবে না।','This location is outside the delivery zone — ordering will not be possible.')}</div>`:''}
+ <div class="dfp-form">
+ <label>${dfT('ঠিকানার নাম','Address label')}</label>
+ <div class="dfp-chips" id="dfpchips">
+  <button class="dfp-chip on" onclick="dfPickChip(this,'${dfT('বাসা','Home')}')">${dfT('বাসা','Home')}</button>
+  <button class="dfp-chip" onclick="dfPickChip(this,'${dfT('অফিস','Office')}')">${dfT('অফিস','Office')}</button>
+  <button class="dfp-chip" onclick="dfPickChip(this,'${dfT('অন্য','Other')}')">${dfT('অন্য','Other')}</button></div>
+ <input id="adlabel" style="margin-top:10px" value="${dfT('বাসা','Home')}" placeholder="${dfT('বাসা / অফিস','Home / Office')}">
+ <label>${dfT('ঠিকানা','Address')}</label><textarea id="adaddr" rows="2" placeholder="${dfT('রাস্তা, এলাকা, জেদ্দা','Road, area, Jeddah')}">${dfEsc(DF_PICK_ADDR||'')}</textarea>
+ <label>${dfT('ফ্লোর / ফ্ল্যাট (ঐচ্ছিক)','Floor / Flat (optional)')}</label><input id="adfloor" placeholder="${dfT('৩য় তলা, ফ্ল্যাট ৫','3rd floor, Flat 5')}">
+ <label>${dfT('নোট (ঐচ্ছিক)','Note (optional)')}</label><input id="adnote" placeholder="${dfT('গেটের সামনে কল দিবেন','Call at the gate')}">
+ <button class="dfp-big" style="margin-top:20px" onclick="dfSaveAddr()">${dfT('ঠিকানা সেভ করুন','Save address')}</button></div>`}
+function dfPickChip(btn,v){document.querySelectorAll('#dfpchips .dfp-chip').forEach(x=>x.classList.remove('on'));btn.classList.add('on');
+ const i=document.getElementById('adlabel');if(i)i.value=v}
+function dfPickBack(){const sh=document.getElementById('dfpsheet');if(!sh)return;sh.innerHTML=dfPickSheetHTML();
+ const zone=(ZONE||[]).find(z=>z.active);dfPickUpdate(zone)}
+function dfClosePicker(){const el=document.getElementById('dfpicker');if(el)el.remove();
+ document.body.style.overflow='';if(DF_PICK){try{DF_PICK.remove()}catch(e){}DF_PICK=null}clearTimeout(DF_PICK_GEO_T)}
+function dfSaveAddr(){const c=DF_PICK?DF_PICK.getCenter():((ZONE||[]).find(z=>z.active)||{lat:21.3161654,lng:39.2474133});
+ const a={label:document.getElementById('adlabel').value.trim()||dfT('বাসা','Home'),address:document.getElementById('adaddr').value.trim(),
  floor:document.getElementById('adfloor').value.trim(),note:document.getElementById('adnote').value.trim(),lat:c.lat,lng:c.lng};
- if(!a.address){dfToast('ঠিকানা লিখুন');return}
+ if(!a.address){dfToast(dfT('ঠিকানা লিখুন','Write address'));return}
  DF_ADDRS.unshift(a);try{localStorage.setItem('df_addresses',JSON.stringify(DF_ADDRS))}catch(e){}
- dfClose();dfUseAddr(0);checkZone()}
+ dfClosePicker();dfClose();dfUseAddr(0)}
 function dfToast(m){let t=document.getElementById('dftoast');if(!t){t=document.createElement('div');t.id='dftoast';document.body.appendChild(t)}
  t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
 /* overrides */
