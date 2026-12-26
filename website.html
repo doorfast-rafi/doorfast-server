@@ -363,7 +363,7 @@ function dfOrderSteps(o){if(!o||o.status==='cancelled'||o.status==='rejected')re
   const icon=cls==='done'?'✓':(i===2?'🛵':(i===3?'🏠':'•'));
   return '<div class="df-ostep '+cls+'"><span class="dot">'+icon+'</span><span><b>'+s[0]+'</b><small>'+s[1]+'</small></span></div>'}).join('')+'</div>'}
 async function loadOrders(){const phone=localStorage.getItem('df_phone');const el=$('olist');if(!el)return;
- if(!phone){dfSetHTML(el,'<div class="card">আগে অর্ডার করুন, তারপর এখানে দেখা যাবে।</div>');return}
+ if(!phone){dfSetHTML(el,'<div class="dfv4-empty"><span class="df-empty-ic">🧾</span><b>'+dfTrkT('কোনো অর্ডার নেই','No orders yet')+'</b><small>'+dfTrkT('অর্ডার করলে আপনার অর্ডার এখানে দেখা যাবে।','Your orders will appear here after you order.')+'</small></div>');return}
  try{const j=await api('/api/orders?phone='+encodeURIComponent(phone),'GET',null,localStorage.getItem('df_cust_token')||'');if(window.dfMarkUpdated)dfMarkUpdated();
  const sig=dfStableSig(j.orders.map(o=>[o.id,o.status,o.statusBn,o.riderId,o.riderName,o.total,o.paymentMethod,o.restaurantName,o.restaurantLat,o.restaurantLng,o.items]));
  if(sig===ORD_SIG&&el.querySelector('.card')){j.orders.forEach(o=>{DF_TRK_ORDERS[o.id]=o});updateLiveMaps();
@@ -376,7 +376,7 @@ async function loadOrders(){const phone=localStorage.getItem('df_phone');const e
  const _ordHTML=j.orders.map(o=>{const active=custActive(o);
   return `<div class="card" data-oid="${escId(o.id)}"><b style="color:var(--df-navy,#0B1626);font-size:17px">${dfTrkT('অর্ডার','Order')} #${dfTrkEsc(o.id)}${o.restaurantName?' · '+dfTrkEsc(o.restaurantName):''}</b> <span class="badge">${dfTrkEsc(o.statusBn||o.status||'')}</span><div class="meta">${window.dfv4ItemRows?dfv4ItemRows(o.items):(o.items||[]).map(i=>dfTrkEsc(i.name)+' ×'+dfTrkEsc(i.qty)).join(', ')}${dfTrkT('মোট','Total')} ৳${dfTrkEsc(o.total)} • ${o.paymentMethod==='online'?'<b>Paid</b> ('+dfTrkT('অনলাইন পেমেন্ট','Online payment')+')':'<b>Cash Collect ৳'+dfTrkEsc(o.total)+'</b> ('+dfTrkT('ক্যাশ অন ডেলিভারি','Cash on delivery')+')'}</div>
   ${dfOrderSteps(o)}${dfRiderCard(o)}
-  ${active?`<div class="df-maphead">🗺️ ${dfTrkT('লাইভ ম্যাপ','Live map')}<span class="df-livebadge">LIVE</span></div><div class="livemap" id="map-${escId(o.id)}"><div class="df-mapwait">🗺️ ${dfTrkT('লাইভ ম্যাপ লোড হচ্ছে…','Loading live map…')}</div></div><div class="df-livest" id="livest-${escId(o.id)}">📍 ${dfTrkT('লাইভ লোকেশন খোঁজা হচ্ছে…','Finding live location…')}</div>`:''}${shareBox(o)}</div>`}).join('')||'<div class="card">'+dfTrkT('কোনো অর্ডার নেই','No orders yet')+'</div>';
+  ${active?`<div class="df-maphead">🗺️ ${dfTrkT('লাইভ ম্যাপ','Live map')}<span class="df-livebadge">LIVE</span></div><div class="livemap" id="map-${escId(o.id)}"><div class="df-mapwait">🗺️ ${dfTrkT('লাইভ ম্যাপ লোড হচ্ছে…','Loading live map…')}</div></div><div class="df-livest" id="livest-${escId(o.id)}">📍 ${dfTrkT('লাইভ লোকেশন খোঁজা হচ্ছে…','Finding live location…')}</div>`:''}${shareBox(o)}</div>`}).join('')||'<div class="dfv4-empty"><span class="df-empty-ic">🧾</span><b>'+dfTrkT('কোনো অর্ডার নেই','No orders yet')+'</b><small>'+dfTrkT('অর্ডার করলে আপনার অর্ডার এখানে দেখা যাবে।','Your orders will appear here after you order.')+'</small></div>';
  dfPatchHTML(el,_ordHTML,{morph:true});
  j.orders.filter(o=>custActive(o)).forEach(o=>{var _mel=$('map-'+escId(o.id));if(MAPS[o.id]&&(!_mel||(MAPS[o.id].getContainer&&MAPS[o.id].getContainer()!==_mel))){try{MAPS[o.id].remove()}catch(e){}MAPS[o.id]=null;MARKERS[o.id]={}}fetchLive(o.id)});
  const act=j.orders.find(o=>custActive(o));
@@ -2596,6 +2596,8 @@ body.dfv4-rider .dfr-mapwrap .df-target-btn{bottom:104px!important}
 .dfv4-running .chev{flex:none;color:#a8b4c4;font-size:24px;font-weight:900}
 .dfv4-empty{background:#fff;border-radius:24px;padding:26px 18px;text-align:center;color:#6b7a8d;font-weight:700;box-shadow:0 3px 14px rgba(18,42,68,.06);margin-bottom:14px;line-height:1.55}
 .dfv4-empty b{color:#16283d;font-size:17px;display:block;margin-bottom:3px}
+.dfv4-empty .df-empty-ic{display:flex;align-items:center;justify-content:center;width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:#fff1e8;font-size:26px;line-height:1}
+.dfv4-empty small{display:block;font-size:13.5px;font-weight:600;color:#8494a7;margin-top:2px}
 .dfv4-reqitems{background:#fff7ed;border:1px solid #fde8d7;border-radius:14px;padding:10px 13px;margin:10px 0 2px;font-size:15px;font-weight:700;color:#16283d;line-height:1.5;overflow-wrap:anywhere}
 .dfv4-running .pay{display:inline-block;margin-top:5px;font-size:17px;font-weight:900;color:#0B1626;background:#fff1e6;border-radius:10px;padding:4px 11px}
 .dfv4-running .pay.paid{color:#128a43;background:#dcf5e6}
@@ -2917,6 +2919,7 @@ function riderHome(){
   head.setAttribute('data-no-i18n','1');
   head.innerHTML='<b>'+esc(T('ORDERS','অর্ডার'))+'</b><button type="button">'+esc(T('See all','সব দেখুন'))+'</button>';
   head.querySelector('button').onclick=function(){tabClick('orders')};}
+ var wrap=app.querySelector('.dfr-mapwrap')||document.getElementById('dfhomemap');
  if(wrap&&head.previousElementSibling!==wrap)wrap.after(head);
  /* order cards: requests compact, ONE running compact, rest hidden on home */
  var availIds={},mineById={};
@@ -3020,11 +3023,16 @@ function riderHome(){
  if(!avail.length&&!active.length){
   if(!empty){empty=document.createElement('div');empty.id='dfV4Empty';empty.className='dfv4-empty';
    empty.setAttribute('data-no-i18n','1')}
-  var eh='<b>'+esc(r.online?T('No new orders right now','এখন নতুন অর্ডার নেই'):T("You're offline",'আপনি অফলাইন'))+'</b>'
-   +esc(r.online?T('New order requests will appear here.','নতুন অর্ডার অনুরোধ এখানে আসবে।')
-                :T('Go online to get new order requests.','নতুন অর্ডার পেতে অনলাইন হোন।'));
+  var eh=((typeof zoneOut!=='undefined'&&zoneOut)||(typeof noGps!=='undefined'&&noGps))
+   ?'<span class="df-empty-ic">📍</span><b>'+esc(T('No orders outside the zone','জোনের বাইরে অর্ডার আসবে না'))+'</b><small>'
+    +esc(T('Return inside the zone to receive new orders.','নতুন অর্ডার পেতে জোনের ভেতরে ফিরে আসুন।'))+'</small>'
+   :'<span class="df-empty-ic">🛵</span><b>'+esc(r.online?T('No new orders','নতুন অর্ডার নেই'):T("You're offline",'আপনি অফলাইন'))+'</b><small>'
+   +esc(r.online?T('Stay online inside your zone — new orders will appear here.','জোনের ভেতরে অনলাইন থাকুন — নতুন অর্ডার এখানে আসবে।')
+                :T('Go online inside your zone to get new orders.','নতুন অর্ডার পেতে জোনের ভেতরে অনলাইন হোন।'))+'</small>';
   if(empty.innerHTML!==eh)empty.innerHTML=eh;
+  empty.classList.remove('dfv4-hide');
   if(anchor&&empty.previousElementSibling!==anchor)anchor.after(empty);
+  else if(!empty.isConnected)app.appendChild(empty);
  }else if(empty)empty.remove();
 }
 
