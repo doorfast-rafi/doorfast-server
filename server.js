@@ -316,19 +316,30 @@ function riderChargeCalc(o,riderId){
  const base=(data.settings&&data.settings.riderBaseFee)||30,perKm=(data.settings&&data.settings.riderPerKm)||10;
  const totalKm=toRest+toCust;
  return{charge:Math.round(base+perKm*totalKm),km:{toRestaurant:+toRest.toFixed(2),toCustomer:+toCust.toFixed(2),total:+totalKm.toFixed(2)},base,perKm}}
+// DF-ZONE-RULE (Rafi): রাইডার জোনের বাইরে গেলে অর্ডার ঢুকবে না।
+// অফার শুধু ফ্রি Online রাইডারকে, যার live GPS তার assigned zone-এর ভেতরে
+// (zone assign না থাকলে default জেদ্দা জোন)। GPS নেই/পুরনো হলে অফার নয়।
+function riderZone(x){
+ const assigned=x&&x.zoneId?data.zones.find(z=>z.id===x.zoneId&&z.active):null;
+ return assigned||data.zones.find(z=>z.id==='z-jeddah'&&z.active)||data.zones.find(z=>z.active)||null}
+function riderZoneState(x){
+ const zone=riderZone(x);const loc=x?freshLoc(x.id):null;
+ const hasGps=!!(loc&&loc.fresh&&isFinite(+loc.lat)&&isFinite(+loc.lng));
+ const d=(hasGps&&zone)?distKm(+loc.lat,+loc.lng,zone.lat,zone.lng):null;
+ return{zone,hasGps,inZone:!!(zone&&d!=null&&d<=zone.radiusKm),
+  distanceKm:d==null?null:+d.toFixed(2)}}
 function dispatchEligible(o,includeTried){
  o.offerTried=o.offerTried||[];
- // DF-DISPATCH-FIX: জোন মিল পছন্দ, কিন্তু জোন না মিললেও ফ্রি Online রাইডারকে fallback অফার
- // (টেস্ট/ব্যবসার অর্ডার কখনো নীরবে আটকে থাকবে না)। ব্যস্ত রাইডার সবসময় বাদ।
- return data.riders.filter(x=>x.active&&!x.blocked&&x.online!==false&&(includeTried||!o.offerTried.includes(x.id))&&!riderBusy(x.id,o.id))}
+ return data.riders.filter(x=>{if(!(x.active&&!x.blocked&&x.online!==false&&(includeTried||!o.offerTried.includes(x.id))&&!riderBusy(x.id,o.id)))return false;
+  const zs=riderZoneState(x);
+  return zs.inZone&&(!o.zoneId||(zs.zone&&zs.zone.id===o.zoneId))})}
 function dispatchCandidates(o,includeTried){
  const r=data.restaurants.find(x=>x.id===o.restaurantId);
  const restLat=r&&r.lat!=null?r.lat:21.3161654,restLng=r&&r.lng!=null?r.lng:39.2474133;
  return dispatchEligible(o,includeTried)
   .map(x=>{const loc=(data.riderLocations||{})[x.id];
-    const zoneMatch=(!x.zoneId||!o.zoneId||x.zoneId===o.zoneId)?0:1;
-    return{x,zoneMatch,d:loc?distKm(loc.lat,loc.lng,restLat,restLng):999}})
-  .sort((a,b)=>a.zoneMatch-b.zoneMatch||a.d-b.d)}
+    return{x,d:loc?distKm(loc.lat,loc.lng,restLat,restLng):999}})
+  .sort((a,b)=>a.d-b.d)}
 function dispatchOrder(o){
  if(!DISPATCH_STATUSES.includes(o.status)||o.riderId||o.fulfillment==='pickup')return false;
  let cands=dispatchCandidates(o,false);
@@ -337,7 +348,7 @@ function dispatchOrder(o){
    o.offerTried=[];cands=dispatchCandidates(o,false)}
  if(!cands.length){o.offerRiderId=null;o.offerExpiresAt=null;o.pool=true;
    if(dispatchEligible(o,true).length&&!o.offerRetryAt)o.offerRetryAt=Date.now()+60000;
-   if(!o.poolAlerted){o.poolAlerted=true;notifyAdmin(o,'⚠️ কোনো রাইডার অর্ডার নেয়নি',orderBrief(o)+' — অর্ডার পুলে আছে, রাইডার দরকার। রাইডার Online হলেই আবার অফার যাবে।')}
+   if(!o.poolAlerted){o.poolAlerted=true;notifyAdmin(o,'⚠️ জোনের ভেতরে কোনো রাইডার নেই',orderBrief(o)+' — অর্ডার পুলে আছে। জোনের ভেতরে রাইডার Online হলেই আবার অফার যাবে।')}
    return false}
  const pick=cands[0].x;const cc=riderChargeCalc(o,pick.id);
  o.offerRiderId=pick.id;o.offerExpiresAt=Date.now()+30000;o.pool=false;o.poolAlerted=false;o.offerRetryAt=null;
@@ -352,7 +363,7 @@ function processDispatch(){
  for(const o of data.orders){
   if(DISPATCH_STATUSES.includes(o.status)&&!o.riderId&&o.fulfillment!=='pickup'){
    const offerRider=o.offerRiderId?data.riders.find(x=>x.id===o.offerRiderId):null;
-   if(o.offerRiderId&&(!offerRider||offerRider.online===false||offerRider.blocked||offerRider.active===false||riderBusy(o.offerRiderId,o.id))){
+   if(o.offerRiderId&&(!offerRider||offerRider.online===false||offerRider.blocked||offerRider.active===false||riderBusy(o.offerRiderId,o.id)||!riderZoneState(offerRider).inZone)){
      o.offerRiderId=null;o.offerExpiresAt=null;dispatchOrder(o);changed=true}
    else if(o.offerRiderId&&o.offerExpiresAt&&Date.now()>o.offerExpiresAt){
      o.offerTried=o.offerTried||[];if(!o.offerTried.includes(o.offerRiderId))o.offerTried.push(o.offerRiderId);
@@ -1004,12 +1015,20 @@ const handler=async(req,res)=>{
       data.riderLocations=data.riderLocations||{};
       const loc={riderId:s.id,riderName:s.name,lat,lng,orderId,updatedAt:new Date().toISOString()};
       data.riderLocations[s.id]=loc;processDispatch();await save();
-      return send(res,200,{ok:true,location:loc,message:'লাইভ লোকেশন পাঠানো হয়েছে 📍'})}
+      const zs=riderZoneState(data.riders.find(x=>x.id===s.id)||{id:s.id});
+      return send(res,200,{ok:true,location:loc,inZone:zs.inZone,zoneName:zs.zone?zs.zone.name:null,distanceKm:zs.distanceKm,
+       message:zs.inZone?'লাইভ লোকেশন পাঠানো হয়েছে 📍 আপনি জোনের ভেতরে আছেন।':'⚠️ আপনি জোনের বাইরে আছেন — জোনের ভেতরে না ফিরলে নতুন অর্ডার আসবে না।'})}
     if(p==='/api/rider/status'&&req.method==='POST'){const b=await body(req);const me=data.riders.find(x=>x.id===s.id);
       if(!me)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});
       if(!b.online&&riderBusy(s.id))
         return send(res,409,{ok:false,code:'ACTIVE_ORDER',message:'রানিং অর্ডার ডেলিভারি শেষ না করে Offline হওয়া যাবে না'});
-      me.online=!!b.online;if(me.online)processDispatch();await save();return send(res,200,{ok:true,online:me.online,message:me.online?'আপনি এখন Online — নতুন অর্ডার পাবেন':'আপনি এখন Offline — নতুন অর্ডার আসবে না'})}
+      me.online=!!b.online;if(me.online)processDispatch();await save();
+      const zs=riderZoneState(me);
+      return send(res,200,{ok:true,online:me.online,inZone:zs.inZone,hasGps:zs.hasGps,
+       message:!me.online?'আপনি এখন Offline — নতুন অর্ডার আসবে না'
+        :zs.inZone?'আপনি এখন Online — জোনের ভেতরে আছেন, নতুন অর্ডার পাবেন'
+        :zs.hasGps?'আপনি Online, কিন্তু জোনের বাইরে আছেন — জোনের ভেতরে ফিরলে তবেই অর্ডার আসবে'
+        :'আপনি Online, কিন্তু GPS লোকেশন পাওয়া যায়নি — লোকেশন চালু করে জোনের ভেতরে থাকলে তবেই অর্ডার আসবে'})}
     if(p==='/api/rider/sessions'&&req.method==='POST'){const b=await body(req);const me=data.riders.find(x=>x.id===s.id);
       if(!me)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});
       me.sessions=(Array.isArray(b.sessions)?b.sessions:[]).slice(0,21).map(x=>({day:String(x.day||'').slice(0,20),slot:String(x.slot||'').slice(0,30)}));
@@ -1033,7 +1052,7 @@ const handler=async(req,res)=>{
       const wallet={day:wstat(1),week:wstat(7),month:wstat(30),stats,
         payouts:del.slice(0,30).map(o=>({id:o.id,at:o.createdAt,fee:o.riderCharge||o.deliveryFee,total:o.total,paymentMethod:payMethod(o),paymentStatus:payStatus(o),cashCollect:payMethod(o)==='cash'?o.total:0,km:o.chargeKm?o.chargeKm.total:null}))};
       return send(res,200,{available:avail,mine:mineRaw.map(o=>pubOrder(o,{role:'rider',id:s.id})),earningsToday:earn,
-        rider:{id:me.id,name:me.name,phone:me.phone||'',email:me.email||'',rating:me.rating||null,online,sessions:me.sessions||[],zoneId:me.zoneId||null,zoneName:(data.zones.find(z=>z.id===me.zoneId)||{}).name||'সব জোন'},wallet})}
+        rider:(()=>{const zs=riderZoneState(me);return{id:me.id,name:me.name,phone:me.phone||'',email:me.email||'',rating:me.rating||null,online,sessions:me.sessions||[],zoneId:zs.zone?zs.zone.id:null,zoneName:zs.zone?zs.zone.name:'',zoneLat:zs.zone?zs.zone.lat:null,zoneLng:zs.zone?zs.zone.lng:null,zoneRadiusKm:zs.zone?zs.zone.radiusKm:null,inZone:zs.inZone,hasGps:zs.hasGps,zoneDistanceKm:zs.distanceKm}})(),wallet})}
     let m=p.match(/^\/api\/rider\/orders\/(.+)\/(accept|pickup|delivered|decline)$/);
     if(m&&req.method==='POST'){const o=data.orders.find(x=>x.id===m[1]);if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
       if(m[2]==='decline'){if(o.offerRiderId!==s.id)return send(res,400,{ok:false,message:'এই অফার আপনার নয়'});
@@ -1043,6 +1062,11 @@ const handler=async(req,res)=>{
       if(m[2]==='accept'){
         // DF-ONE-ORDER: চলমান ডেলিভারি থাকলে দ্বিতীয় অর্ডার নেওয়া যাবে না (একই অর্ডার আবার accept বাদে)
         if(activeRiderOrder(s.id,o.id))return send(res,409,{ok:false,message:'আপনার একটি ডেলিভারি চলছে। আগে এই অর্ডারটি ডেলিভারি করুন, তারপর নতুন অর্ডার নিতে পারবেন।'});
+        const meZone=data.riders.find(x=>x.id===s.id);const zsAccept=meZone?riderZoneState(meZone):{inZone:false,hasGps:false};
+        if(!zsAccept.inZone||(o.zoneId&&(!zsAccept.zone||zsAccept.zone.id!==o.zoneId))){
+          if(o.offerRiderId===s.id){o.offerRiderId=null;o.offerExpiresAt=null;dispatchOrder(o)}
+          await save();
+          return send(res,403,{ok:false,code:'OUTSIDE_ZONE',message:zsAccept.hasGps?'আপনি জোনের বাইরে আছেন — জোনের ভেতরে ফিরে অর্ডার নিন।':'GPS লোকেশন পাওয়া যায়নি — লোকেশন চালু করে জোনের ভেতরে থেকে অর্ডার নিন।'})}
         processDispatch();
         if(o.offerRiderId&&o.offerRiderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার এখন অন্য রাইডারের কাছে অফার করা হয়েছে'});
         const me2=data.riders.find(x=>x.id===s.id);if(me2&&me2.online===false)return send(res,403,{ok:false,message:'আপনি Offline আছেন। Online হয়ে অর্ডার নিন।'});if(!DISPATCH_STATUSES.includes(o.status)&&o.status!=='rider_assigned')return send(res,400,{ok:false,message:'অর্ডার এখনো গ্রহণ করা হয়নি'});if(o.riderId&&o.riderId!==s.id)return send(res,400,{ok:false,message:'অন্য রাইডার নিয়েছে'});o.riderId=s.id;o.riderName=s.name;if(o.status==='ready')o.status='rider_assigned';o.pool=false;o.poolAlerted=false;o.offerTried=[];o.offerRetryAt=null;const cc=riderChargeCalc(o,s.id);o.riderCharge=cc.charge;o.chargeKm=cc.km;o.offerRiderId=null;o.offerExpiresAt=null;processDispatch()}
@@ -1094,7 +1118,7 @@ const handler=async(req,res)=>{
     if(zm&&req.method==='DELETE'){data.zones=data.zones.filter(x=>x.id!==zm[1]);await save();return send(res,200,{ok:true})}
     if(p==='/api/admin/riders'&&req.method==='POST'){const b=await body(req);if(!b.name||(!b.pin&&!b.password))return send(res,400,{ok:false,message:'রাইডারের নাম ও পাসওয়ার্ড দিন'});if(b.phone&&!validPhone(b.phone))return send(res,400,{ok:false,message:'রাইডারের সঠিক মোবাইল নম্বর দিন'});if(b.email&&!validEmail(normEmail(b.email)))return send(res,400,{ok:false,message:'রাইডারের সঠিক ইমেইল দিন'});if(b.phone&&data.riders.some(x=>normPhone(x.phone)===normPhone(b.phone)))return send(res,409,{ok:false,message:'এই মোবাইলে আগেই রাইডার অ্যাকাউন্ট আছে'});if(b.email&&data.riders.some(x=>normEmail(x.email)===normEmail(b.email)))return send(res,409,{ok:false,message:'এই ইমেইলে আগেই রাইডার অ্যাকাউন্ট আছে'});const zoneId=b.zoneId||null;if(zoneId&&!data.zones.some(z=>z.id===zoneId))return send(res,400,{ok:false,message:'সিলেক্ট করা জোন পাওয়া যায়নি'});
       const r={id:'d'+Date.now(),name:String(b.name).slice(0,80),phone:normPhone(b.phone)||'',email:normEmail(b.email),pin:b.password?crypto.randomBytes(8).toString('hex'):String(b.pin),active:true,online:true,zoneId,pv:0};if(b.password)setPass(r,b.password),r.pv=0;data.riders.push(r);await save();return send(res,201,{ok:true,rider:{id:r.id,name:r.name,phone:r.phone,email:r.email,zoneId:r.zoneId},message:'নতুন রাইডার আইডি তৈরি হয়েছে 🎉'})}
-    if(p==='/api/admin/rider-zone'&&req.method==='POST'){const b=await body(req);const r=data.riders.find(x=>x.id===b.id);if(!r)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});const zoneId=b.zoneId||null;if(zoneId&&!data.zones.some(z=>z.id===zoneId))return send(res,400,{ok:false,message:'সিলেক্ট করা জোন পাওয়া যায়নি'});r.zoneId=zoneId;await save();return send(res,200,{ok:true,rider:{id:r.id,name:r.name,zoneId:r.zoneId},message:zoneId?('রাইডারের জোন সিলেক্ট হয়েছে ✅ এখন শুধু এই জোনের অর্ডার পাবে।'):'রাইডার এখন সব জোনের অর্ডার পাবে ✅'})}
+    if(p==='/api/admin/rider-zone'&&req.method==='POST'){const b=await body(req);const r=data.riders.find(x=>x.id===b.id);if(!r)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});const zoneId=b.zoneId||null;if(zoneId&&!data.zones.some(z=>z.id===zoneId))return send(res,400,{ok:false,message:'সিলেক্ট করা জোন পাওয়া যায়নি'});r.zoneId=zoneId;await save();return send(res,200,{ok:true,rider:{id:r.id,name:r.name,zoneId:r.zoneId},message:zoneId?('রাইডারের জোন সিলেক্ট হয়েছে ✅ এখন শুধু এই জোনের অর্ডার পাবে।'):'রাইডার এখন default জেদ্দা জোনের ভেতরে থাকলেই অর্ডার পাবে ✅'})}
     if(p==='/api/admin/restaurants'&&req.method==='POST'){const b=await body(req);if(!b.name)return send(res,400,{ok:false,message:'রেস্টুরেন্টের নাম দিন'});if(b.phone&&data.restaurants.some(x=>normPhone(x.phone)===normPhone(b.phone)))return send(res,409,{ok:false,message:'এই মোবাইলে আগেই Vendor অ্যাকাউন্ট আছে'});if(b.email&&data.restaurants.some(x=>normEmail(x.email)===normEmail(b.email)))return send(res,409,{ok:false,message:'এই ইমেইলে আগেই Vendor অ্যাকাউন্ট আছে'});if((b.lat!=null&&b.lat!==''&&(isNaN(+b.lat)||+b.lat<-90||+b.lat>90))||(b.lng!=null&&b.lng!==''&&(isNaN(+b.lng)||+b.lng<-180||+b.lng>180)))return send(res,400,{ok:false,message:'পিন লোকেশন ঠিক নয় (lat/lng যাচাই করুন)'});
       const r={id:'r'+Date.now(),name:String(b.name).slice(0,80),image:cleanImage(b.image),emoji:b.emoji||'🍽️',cat:b.cat||'খাবার',cuisine:b.cuisine||b.cat||'খাবার',rating:Math.max(0,Math.min(5,+b.rating||4.5)),time:b.time||'30-40 মিনিট',fee:+b.fee||40,minOrder:+b.minOrder||50,offer:b.offer||'',open:b.open!==false,hours:b.hours||'',address:b.address||'',lat:isNaN(+b.lat)?null:+b.lat,lng:isNaN(+b.lng)?null:+b.lng,pin:b.pin?String(b.pin):(b.password?crypto.randomBytes(8).toString('hex'):'1111'),phone:normPhone(b.phone)||'',email:normEmail(b.email),pv:0,menu:[]};
       if(b.password){setPass(r,b.password);r.pv=0}data.restaurants.push(r);await save();return send(res,201,{ok:true,restaurant:pubRest(r,true),message:'রেস্টুরেন্ট তৈরি হয়েছে 🎉 Vendor মোবাইল+পাসওয়ার্ড দিয়ে লগইন করতে পারবে।'})}
