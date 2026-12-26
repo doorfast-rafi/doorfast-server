@@ -3061,6 +3061,82 @@ if(window.MutationObserver)new MutationObserver(function(){scan()}).observe(docu
 setInterval(scan,1500);
 })();
 </script>
+
+<!-- DF-LOC-PERM v1: location permission properly asked (native + web) -->
+<script>
+(function(){
+if(window.__dfLocPerm)return;window.__dfLocPerm=1;
+function BN(){try{return localStorage.getItem('df_lang')==='bn'}catch(e){return false}}
+function T(en,bn){return BN()?bn:en}
+var waiters=[];
+window.dfLocationPermissionResult=function(granted){
+ var w=waiters;waiters=[];
+ w.forEach(function(cb){try{cb(!!granted)}catch(e){}})};
+function nativeGranted(){
+ try{return !!(window.DoorFastNative&&DoorFastNative.locationPermissionGranted&&DoorFastNative.locationPermissionGranted())}catch(e){return false}}
+window.dfLocationDenied=function(){
+ var msg=T('Location permission is needed. Please allow location: phone Settings → Apps → DoorFast → Permissions → Location → Allow. Then try again.',
+           'লোকেশনের অনুমতি লাগবে। অনুমতি দিন: ফোনের Settings → Apps → DoorFast → Permissions → Location → Allow। তারপর আবার চেষ্টা করুন।');
+ var old=document.getElementById('dfLocSheet');if(old)old.remove();
+ var d=document.createElement('div');d.id='dfLocSheet';d.setAttribute('data-no-i18n','1');
+ d.style.cssText='position:fixed;inset:0;z-index:10050;background:rgba(11,22,38,.55);display:flex;align-items:flex-end;justify-content:center';
+ var hasNative=!!(window.DoorFastNative&&DoorFastNative.openAppSettings);
+ d.innerHTML='<div style="background:#fff;border-radius:26px 26px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));max-width:560px;width:100%;box-sizing:border-box">'
+  +'<div style="font-size:34px;text-align:center">📍</div>'
+  +'<h3 style="margin:8px 0 6px;font-size:20px;text-align:center;color:#16283d">'+T('Allow location','লোকেশনের অনুমতি দিন')+'</h3>'
+  +'<p style="color:#5b6b7f;font-size:15px;line-height:1.55;text-align:center;margin:0 0 18px">'+msg+'</p>'
+  +(hasNative?'<button type="button" id="dfLocSettings" style="width:100%;min-height:56px;border:0;border-radius:999px;background:linear-gradient(135deg,#ff7a1a,#F95D04);color:#fff;font-size:17px;font-weight:900;cursor:pointer">'+T('Open Settings','Settings খুলুন')+'</button>':'')
+  +'<button type="button" id="dfLocClose" style="width:100%;min-height:52px;border:0;border-radius:999px;background:#FFF7F0;color:#5b6b7f;font-size:16px;font-weight:800;cursor:pointer;margin-top:10px">'+T('Later','পরে')+'</button></div>';
+ d.addEventListener('click',function(e){if(e.target===d)d.remove()});
+ document.body.appendChild(d);
+ var sb=document.getElementById('dfLocSettings');
+ if(sb)sb.onclick=function(){try{DoorFastNative.openAppSettings()}catch(e){}d.remove()};
+ document.getElementById('dfLocClose').onclick=function(){d.remove()};
+};
+window.dfAskLocation=function(cb){
+ if(nativeGranted()){cb(true);return}
+ if(window.DoorFastNative&&DoorFastNative.requestLocationPermission){
+  waiters.push(cb);
+  try{DoorFastNative.requestLocationPermission()}catch(e){}
+  setTimeout(function(){var i=waiters.indexOf(cb);if(i>=0){waiters.splice(i,1);cb(nativeGranted())}},20000);
+  return;
+ }
+ if(!navigator.geolocation){cb(false);return}
+ navigator.geolocation.getCurrentPosition(
+  function(){cb(true)},
+  function(){cb(false)},
+  {timeout:12000,enableHighAccuracy:true});
+};
+/* locate buttons: native prompt first (web prompt follows via geolocation) */
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('.df-locate-btn,.df-target-btn');
+ if(b&&window.DoorFastNative&&DoorFastNative.requestLocationPermission&&!nativeGranted()){
+  try{DoorFastNative.requestLocationPermission()}catch(err){}}
+},true);
+/* rider: permission on login/first open + required to go Online */
+function isRider(){try{return !!localStorage.getItem('df_rider_token')||/rider/i.test(document.title)}catch(e){return false}}
+var asked=false;
+function riderFirstAsk(){
+ if(asked||!isRider())return;
+ var tok=null;try{tok=localStorage.getItem('df_rider_token')}catch(e){}
+ if(!tok)return;asked=true;
+ if(!nativeGranted())window.dfAskLocation(function(granted){if(!granted)window.dfLocationDenied()});
+}
+setInterval(riderFirstAsk,1500);riderFirstAsk();
+var wrapTimer=setInterval(function(){
+ if(typeof window.dfToggleOnline!=='function'||window.dfToggleOnline.__dfLocWrapped)return;
+ var orig=window.dfToggleOnline;
+ var wrapped=function(){
+  var cur=window._RIDER&&window._RIDER.rider&&window._RIDER.rider.online;
+  if(cur)return orig();
+  window.dfAskLocation(function(granted){
+   if(granted)orig();else window.dfLocationDenied()});
+ };
+ wrapped.__dfLocWrapped=1;window.dfToggleOnline=wrapped;
+ clearInterval(wrapTimer);
+},600);
+})();
+</script>
 </body></html>
 
 <!-- DF-ADMIN-ID-ZONE-PIN v1: admin-only rider/vendor ID, rider zone, vendor pin -->

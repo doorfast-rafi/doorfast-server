@@ -994,6 +994,8 @@ const handler=async(req,res)=>{
       return send(res,200,{ok:true,location:loc,message:'লাইভ লোকেশন পাঠানো হয়েছে 📍'})}
     if(p==='/api/rider/status'&&req.method==='POST'){const b=await body(req);const me=data.riders.find(x=>x.id===s.id);
       if(!me)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});
+      if(!b.online&&data.orders.some(o=>o.riderId===s.id&&['rider_assigned','delivering'].includes(o.status)))
+        return send(res,409,{ok:false,code:'ACTIVE_ORDER',message:'রানিং অর্ডার ডেলিভারি শেষ না করে Offline হওয়া যাবে না'});
       me.online=!!b.online;await save();return send(res,200,{ok:true,online:me.online,message:me.online?'আপনি এখন Online — নতুন অর্ডার পাবেন':'আপনি এখন Offline — নতুন অর্ডার আসবে না'})}
     if(p==='/api/rider/sessions'&&req.method==='POST'){const b=await body(req);const me=data.riders.find(x=>x.id===s.id);
       if(!me)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});
