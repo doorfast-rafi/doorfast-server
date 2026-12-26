@@ -856,6 +856,9 @@ const handler=async(req,res)=>{
     const id=u.searchParams.get('id')||decodeURIComponent(p.split('/')[3]||'');
     const o=data.orders.find(x=>x.id===id);
     if(!o)return send(res,404,{ok:false,location:null,message:'অর্ডার পাওয়া যায়নি'});
+    const sess=auth(req);const ph=u.searchParams.get('phone')||'';
+    const allowed=sess&&(sess.role==='admin'||(sess.role==='customer'&&o.customerId===sess.id)||(sess.role==='vendor'&&o.restaurantId===sess.id)||(sess.role==='rider'&&o.riderId===sess.id))||(ph&&phoneEq(o.customer&&o.customer.phone,ph));
+    if(!allowed)return send(res,401,{ok:false,location:null,message:'লাইভ লোকেশন দেখতে লগইন করুন'});
     const zone=data.zones.find(z=>z.id===o.zoneId);
     const cl=freshCustomerLoc(o);
     const custLive=(cl&&cl.fresh)?cl:null;
