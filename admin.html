@@ -1029,4 +1029,297 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 <!-- /DF-CONTROL-ADMIN -->
 
+<!-- DF-ADMIN-CATEGORIES v1 : category folders menu -->
+<style id="dfcat-style">
+#dfUxMenuBtn,.df-ux-hint{display:none!important}
+#dfcat-searchwrap{position:sticky;top:0;z-index:60;background:var(--bg,#f6f6f8);padding:10px 0 8px}
+#dfcat-search{width:100%;box-sizing:border-box;font-size:16px;padding:14px 16px 14px 46px;border-radius:999px;border:1.5px solid #fed7aa;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ea580c' stroke-width='2.4'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") 15px center/20px no-repeat;box-shadow:0 2px 14px rgba(20,38,60,.07);outline:none}
+#dfcat-search:focus{border-color:#ea580c;box-shadow:0 0 0 3px rgba(234,88,12,.14)}
+#dfcat-noresult{display:none;text-align:center;color:#6b7280;padding:14px;font-weight:600}
+#dfcat-layout{display:block}
+#dfcat-side{display:none}
+.dfcat-sec{display:none;animation:dfcatIn .18s ease}
+.dfcat-sec.on{display:block}
+@keyframes dfcatIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.dfcat-head{display:flex;align-items:center;gap:12px;margin:6px 2px 4px}
+.dfcat-head .ic{width:52px;height:52px;flex:none;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:27px;background:linear-gradient(145deg,#fff4ec,#ffedd5);border:1px solid #fed7aa;box-shadow:0 2px 10px rgba(234,88,12,.12)}
+.dfcat-head h2{margin:0!important;font-size:21px!important}
+.dfcat-head p{margin:2px 0 0;color:#6b7280;font-size:13.5px}
+.dfcat-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}
+.dfcat-folder{background:#fff;border:1px solid #fde8d7;border-radius:20px;padding:16px 14px;text-align:left;cursor:pointer;box-shadow:0 2px 14px rgba(20,38,60,.07);font-family:inherit;color:#14263c;transition:transform .12s,box-shadow .12s;margin:0}
+.dfcat-folder:active{transform:scale(.97)}
+.dfcat-folder:hover{box-shadow:0 8px 28px rgba(234,88,12,.18)}
+.dfcat-folder .ic{width:50px;height:50px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:26px;background:linear-gradient(145deg,#10243a,#ea580c);margin-bottom:10px}
+.dfcat-folder b{display:block;font-size:16px}
+.dfcat-folder small{color:#6b7280;font-size:12.5px;display:block;margin-top:2px;line-height:1.45}
+.dfcat-folder .cnt{display:inline-block;margin-top:8px;background:#fff4ec;color:#ea580c;border:1px solid #fed7aa;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}
+.dfcat-empty{background:#fff;border:1.5px dashed #fed7aa;border-radius:20px;padding:26px 16px;text-align:center;color:#6b7280;margin:12px 0}
+#dfcat-bottom{position:fixed;left:0;right:0;bottom:0;z-index:70;background:rgba(255,255,255,.97);backdrop-filter:blur(10px);box-shadow:0 -4px 22px rgba(20,38,60,.14);display:none;overflow-x:auto;scrollbar-width:none;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#dfcat-bottom::-webkit-scrollbar{display:none}
+body.dfcat-loggedin #dfcat-bottom{display:flex}
+body.dfcat-loggedin{padding-bottom:86px}
+.dfcat-navbtn{flex:0 0 auto;background:none!important;box-shadow:none!important;color:#6b7280!important;border-radius:16px!important;padding:7px 10px!important;margin:0 1px!important;font-size:11.5px!important;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:62px}
+.dfcat-navbtn .ic{font-size:21px;line-height:1.15}
+.dfcat-navbtn.on{background:linear-gradient(120deg,#ea580c,#f97316)!important;color:#fff!important;box-shadow:0 4px 14px rgba(234,88,12,.3)!important}
+.dfcat-sidebtn{width:100%;display:flex;align-items:center;gap:11px;background:none!important;box-shadow:none!important;color:#334155!important;text-align:left;border-radius:14px!important;padding:11px 13px!important;margin:2px 0!important;font-size:15px!important}
+.dfcat-sidebtn .ic{font-size:20px;width:26px;text-align:center;flex:none}
+.dfcat-sidebtn .cnt{margin-left:auto;background:#fff4ec;color:#ea580c;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:800}
+.dfcat-sidebtn.on{background:linear-gradient(120deg,#10243a,#ea580c)!important;color:#fff!important}
+.dfcat-sidebtn.on .cnt{background:rgba(255,255,255,.22);color:#fff}
+.dfcat-hide{display:none!important}
+@media(min-width:900px){
+ main{max-width:1180px!important}
+ #dfcat-layout{display:grid;grid-template-columns:248px minmax(0,1fr);gap:18px;align-items:start}
+ #dfcat-side{display:block;position:sticky;top:76px;background:#fff;border:1px solid #fde8d7;border-radius:20px;padding:12px;box-shadow:0 2px 14px rgba(20,38,60,.07);max-height:calc(100vh - 96px);overflow:auto}
+ #dfcat-side h3{margin:4px 8px 8px;font-size:14px;color:#6b7280}
+ #dfcat-bottom{display:none!important}
+ body.dfcat-loggedin{padding-bottom:0}
+ .dfcat-folders{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+}
+</style>
+<script>
+(function(){
+'use strict';
+var LANG=(localStorage.getItem('df_lang')==='en')?'en':'bn';
+var CATS=[
+ {id:'dashboard',ic:'📊',bn:'ড্যাশবোর্ড',en:'Dashboard',dbn:'সবকিছু এক নজরে',den:'Everything at a glance',kw:'home stats overview হোম পরিসংখ্যান'},
+ {id:'restaurants',ic:'🏪',bn:'রেস্টুরেন্ট',en:'Restaurants',dbn:'রেস্টুরেন্ট খোলা, এডিট, পিন লোকেশন',den:'Open, edit, pin location',kw:'restaurant shop দোকান'},
+ {id:'food',ic:'🍽️',bn:'খাবার',en:'Food',dbn:'খাবারের লিস্ট, দাম, ছবি',den:'Menu items, price, photos',kw:'food menu item খাবার মেনু দাম'},
+ {id:'orders',ic:'🧾',bn:'অর্ডার',en:'Orders',dbn:'অর্ডার, রাইডার নিয়োগ, বাতিল, Refund',den:'Orders, assign rider, cancel, refund',kw:'order refund cancel অর্ডার'},
+ {id:'riders',ic:'🛵',bn:'রাইডার',en:'Riders',dbn:'রাইডার অ্যাকাউন্ট ও লাইভ লোকেশন',den:'Rider accounts and live location',kw:'rider delivery রাইডার ডেলিভারি'},
+ {id:'vendors',ic:'👨‍🍳',bn:'Vendor',en:'Vendors',dbn:'Vendor অ্যাকাউন্ট ও রেস্টুরেন্ট তালিকা',den:'Vendor accounts and restaurant list',kw:'vendor seller বিক্রেতা'},
+ {id:'customers',ic:'👤',bn:'কাস্টমার',en:'Customers',dbn:'কাস্টমার অ্যাকাউন্ট, বন্ধ/চালু, পাসওয়ার্ড',den:'Customer accounts, block, password',kw:'customer user কাস্টমার ইউজার মানুষ'},
+ {id:'zones',ic:'📍',bn:'জোন',en:'Zones',dbn:'ডেলিভারি জোন যোগ ও বদল',den:'Add and edit delivery zones',kw:'zone area location জোন এলাকা'},
+ {id:'banners',ic:'🎉',bn:'ব্যানার',en:'Banners',dbn:'অফার ব্যানার যোগ ও চালু/বন্ধ',den:'Offer banners on/off',kw:'banner offer ব্যানার অফার'},
+ {id:'vouchers',ic:'🎟️',bn:'ভাউচার',en:'Vouchers',dbn:'ছাড়ের কোড যোগ ও চালু/বন্ধ',den:'Discount codes on/off',kw:'voucher coupon code ভাউচার কোড ছাড়'},
+ {id:'design',ic:'🎨',bn:'ডিজাইন',en:'Design',dbn:'রঙ, লোগো, নাম, হোম পেজ সাজানো',den:'Colors, logo, name, home layout',kw:'design color logo ডিজাইন রঙ লোগো'},
+ {id:'control',ic:'🕹️',bn:'কন্ট্রোল',en:'Control',dbn:'ফিচার, ফি, মেইনটেন্যান্স, নোটিফিকেশন',den:'Features, fees, maintenance, broadcast',kw:'control fee feature maintenance কন্ট্রোল ফি'},
+ {id:'reports',ic:'📈',bn:'রিপোর্ট',en:'Reports',dbn:'CSV রিপোর্ট ও পুরো ব্যাকআপ',den:'CSV reports and full backup',kw:'report csv backup রিপোর্ট ব্যাকআপ'},
+ {id:'settings',ic:'⚙️',bn:'সেটিংস',en:'Settings',dbn:'ভাষা, OTP, পুশ, PIN, পাসওয়ার্ড',den:'Language, OTP, push, PIN, password',kw:'settings language otp pin সেটিংস ভাষা'}
+];
+var active=localStorage.getItem('df_admin_cat')||'dashboard';
+if(!CATS.some(function(c){return c.id===active}))active='dashboard';
+var hash=(location.hash||'').replace('#cat-','');
+if(CATS.some(function(c){return c.id===hash}))active=hash;
+function el(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function label(c){return LANG==='en'?c.en:c.bn}
+function desc(c){return LANG==='en'?c.den:c.dbn}
+function secBody(id){var s=el('dfcat-sec-'+id);return s?s.querySelector('.dfcat-body'):null}
+function moveTo(node,cat){var b=secBody(cat);if(!node||!b||node.parentNode===b)return;b.appendChild(node)}
+function splitCard(id){
+ var card=el(id);if(!card)return null;
+ var body=card.querySelector('.dfcat-splitbody');
+ if(!body){body=document.createElement('div');body.className='dfcat-splitbody';card.appendChild(body)}
+ return body;
+}
+function ensureLayout(){
+ var panel=el('panel');if(!panel||el('dfcat-layout'))return !!el('dfcat-layout');
+ var wrap=document.createElement('div');wrap.id='dfcat-searchwrap';
+ wrap.innerHTML='<input id="dfcat-search" type="search" autocomplete="off" placeholder="'+(LANG==='en'?'🔎 Search menu… (orders, food, design)':'🔎 মেনু খুঁজুন… (অর্ডার, খাবার, ডিজাইন)')+'" aria-label="Search menu"><div id="dfcat-noresult">'+(LANG==='en'?'Nothing found — try another word':'কিছু পাওয়া যায়নি — অন্য শব্দ লিখুন')+'</div>';
+ panel.insertBefore(wrap,panel.firstChild);
+ var layout=document.createElement('div');layout.id='dfcat-layout';
+ var side=document.createElement('aside');side.id='dfcat-side';
+ side.innerHTML='<h3>📁 '+(LANG==='en'?'Categories':'ক্যাটাগরি')+'</h3>'+CATS.map(function(c){
+  return '<button type="button" class="dfcat-sidebtn" data-cat="'+c.id+'" data-search="'+esc((c.bn+' '+c.en+' '+c.kw).toLowerCase())+'"><span class="ic">'+c.ic+'</span><span>'+esc(label(c))+'</span><span class="cnt" data-cnt="'+c.id+'"></span></button>'}).join('');
+ var content=document.createElement('div');content.id='dfcat-content';
+ CATS.forEach(function(c){
+  var s=document.createElement('section');s.className='dfcat-sec';s.id='dfcat-sec-'+c.id;
+  s.innerHTML='<div class="dfcat-head"><div class="ic">'+c.ic+'</div><div><h2>'+esc(label(c))+'</h2><p>'+esc(desc(c))+'</p></div></div><div class="dfcat-body"></div>';
+  content.appendChild(s);
+ });
+ layout.appendChild(side);layout.appendChild(content);
+ panel.appendChild(layout);
+ var bottom=document.createElement('nav');bottom.id='dfcat-bottom';bottom.setAttribute('aria-label','Admin categories');
+ bottom.innerHTML=CATS.map(function(c){
+  return '<button type="button" class="dfcat-navbtn" data-cat="'+c.id+'" data-search="'+esc((c.bn+' '+c.en+' '+c.kw).toLowerCase())+'"><span class="ic">'+c.ic+'</span><span>'+esc(label(c))+'</span></button>'}).join('');
+ document.body.appendChild(bottom);
+ layout.addEventListener('click',function(e){var b=e.target.closest('[data-cat]');if(b)openCat(b.getAttribute('data-cat'),true)});
+ bottom.addEventListener('click',function(e){var b=e.target.closest('[data-cat]');if(b)openCat(b.getAttribute('data-cat'),true)});
+ el('dfcat-search').addEventListener('input',onSearch);
+ el('dfcat-search').addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  var first=document.querySelector('.dfcat-folder:not(.dfcat-hide)');
+  if(first)openCat(first.getAttribute('data-cat'),true);
+ });
+ buildDashboard();buildSettings();openCat(active,false);
+ return true;
+}
+function buildDashboard(){
+ var b=secBody('dashboard');if(!b||el('dfcat-folders'))return;
+ var d=document.createElement('div');d.id='dfcat-folders';d.className='dfcat-folders';
+ d.innerHTML=CATS.filter(function(c){return c.id!=='dashboard'}).map(function(c){
+  return '<button type="button" class="dfcat-folder" data-cat="'+c.id+'" data-search="'+esc((c.bn+' '+c.en+' '+c.kw).toLowerCase())+'"><span class="ic">'+c.ic+'</span><b>'+esc(label(c))+'</b><small>'+esc(desc(c))+'</small><span class="cnt" data-cnt="'+c.id+'">…</span></button>'}).join('');
+ b.appendChild(d);
+}
+function buildSettings(){
+ var b=secBody('settings');if(!b||el('dfcat-settings-card'))return;
+ var d=document.createElement('div');d.className='card';d.id='dfcat-settings-card';
+ d.innerHTML='<h3>⚙️ '+(LANG==='en'?'Settings':'সেটিংস')+'</h3>'
+ +'<div class="row"><b>🌐 '+(LANG==='en'?'Language':'ভাষা')+'</b><br><small>'+(LANG==='en'?'Switch the whole panel language':'পুরো প্যানেলের ভাষা বদলান')+'</small><br>'
+ +'<button type="button" id="dfcat-lang-bn" class="'+(LANG==='bn'?'':'gray')+'">বাংলা</button> <button type="button" id="dfcat-lang-en" class="'+(LANG==='en'?'':'gray')+'">English</button></div>'
+ +'<div class="row"><button type="button" class="gray" id="dfcat-refresh">🔄 '+(LANG==='en'?'Refresh data':'ডাটা রিফ্রেশ')+'</button> '
+ +'<button type="button" class="gray" id="dfcat-changepw">🔑 '+(LANG==='en'?'Change password':'পাসওয়ার্ড বদলান')+'</button> '
+ +'<button type="button" class="gray" id="dfcat-logout">🚪 '+(LANG==='en'?'Log out':'লগআউট')+'</button></div>';
+ b.appendChild(d);
+ d.querySelector('#dfcat-lang-bn').onclick=function(){localStorage.setItem('df_lang','bn');location.reload()};
+ d.querySelector('#dfcat-lang-en').onclick=function(){localStorage.setItem('df_lang','en');location.reload()};
+ d.querySelector('#dfcat-refresh').onclick=function(){if(window.load)load()};
+ d.querySelector('#dfcat-changepw').onclick=function(){if(window.changePw)changePw()};
+ d.querySelector('#dfcat-logout').onclick=function(){if(window.logout)logout()};
+}
+function onSearch(){
+ var q=(el('dfcat-search').value||'').trim().toLowerCase();var any=false;
+ document.querySelectorAll('[data-search]').forEach(function(n){
+  var hit=!q||n.getAttribute('data-search').indexOf(q)>-1;
+  n.classList.toggle('dfcat-hide',!hit);if(hit&&n.classList.contains('dfcat-folder'))any=true;
+ });
+ el('dfcat-noresult').style.display=(q&&!any)?'block':'none';
+ if(q&&active!=='dashboard')openCat('dashboard',false);
+}
+function openCat(id,scroll){
+ if(!CATS.some(function(c){return c.id===id}))id='dashboard';
+ active=id;localStorage.setItem('df_admin_cat',id);
+ try{history.replaceState(null,'','#cat-'+id)}catch(e){}
+ document.querySelectorAll('.dfcat-sec').forEach(function(s){s.classList.toggle('on',s.id==='dfcat-sec-'+id)});
+ document.querySelectorAll('.dfcat-sidebtn,.dfcat-navbtn').forEach(function(b){
+  var on=b.getAttribute('data-cat')===id;b.classList.toggle('on',on);
+  if(on&&b.classList.contains('dfcat-navbtn')&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
+ });
+ if(scroll)window.scrollTo({top:0,behavior:'smooth'});
+ setTimeout(function(){try{window.dispatchEvent(new Event('resize'))}catch(e){}},120);
+}
+window.dfAdminOpenCat=openCat;
+function cardOf(id){var n=el(id);return n?n.closest('.card'):null}
+function splitGroups(container,firstCat,rules,splitKey){
+ /* Move heading groups of a re-rendered card into category wrapper cards. */
+ if(!container)return;
+ var groups=[],cur={cat:firstCat,nodes:[]};
+ Array.prototype.slice.call(container.childNodes).forEach(function(n){
+  var isHead=n.nodeType===1&&n.tagName==='H3';
+  var isHr=n.nodeType===1&&n.tagName==='HR';
+  if(isHead){
+   var t=n.textContent||'',cat=null;
+   rules.forEach(function(r){if(t.indexOf(r[0])>-1)cat=r[1]});
+   if(cat&&cat!==cur.cat&&cur.nodes.length){groups.push(cur);cur={cat:cat,nodes:[]}}
+   else if(cat)cur.cat=cat;
+  }
+  if(isHr&&cur.nodes.length){/* hr belongs to next group; decide when heading arrives */}
+  cur.nodes.push(n);
+ });
+ if(cur.nodes.length)groups.push(cur);
+ var used={};
+ groups.forEach(function(g){
+  if(g.cat===firstCat){
+   g.nodes.forEach(function(n){container.appendChild(n)});used[g.cat]=true;return;
+  }
+  var wid='dfcat-split-'+splitKey+'-'+g.cat;
+  var card=el(wid);
+  if(!card){card=document.createElement('div');card.className='card';card.id=wid}
+  moveTo(card,g.cat);
+  var body=splitCard(wid);
+  if(!used[g.cat])body.innerHTML='';
+  used[g.cat]=true;
+  g.nodes.forEach(function(n){body.appendChild(n)});
+  moveTo(card,g.cat);
+ });
+}
+function categorize(){
+ if(!ensureLayout())return;
+ var stats=cardOf('stats');
+ if(stats){
+  var cu=el('customers');
+  if(cu&&stats.contains(cu)){
+   var cc=el('dfcat-customers-card');
+   if(!cc){cc=document.createElement('div');cc.className='card';cc.id='dfcat-customers-card';moveTo(cc,'customers')}
+   cc.appendChild(cu);
+  }
+  var fb=el('dfcat-folders');
+  if(fb&&stats.parentNode!==secBody('dashboard'))secBody('dashboard').insertBefore(stats,fb.nextSibling);
+  else moveTo(stats,'dashboard');
+ }
+ moveTo(el('otpcard'),'settings');
+ moveTo(cardOf('zones'),'zones');
+ moveTo(cardOf('orders'),'orders');
+ moveTo(cardOf('rests'),'vendors');
+ moveTo(cardOf('riders'),'riders');
+ moveTo(cardOf('newpin'),'settings');
+ moveTo(el('dfdispatch'),'control');
+ var mgr=el('dfmgr');
+ if(mgr){
+  if(!el('dfcat-food-card')){
+   var nodes=Array.prototype.slice.call(mgr.childNodes),start=-1;
+   nodes.forEach(function(n,i){
+    if(start<0&&n.nodeType===1&&n.tagName==='H4'&&/খাবার ম্যানেজমেন্ট|Food Management|Food ম্যানেজমেন্ট/.test(n.textContent||''))start=(i>0&&nodes[i-1].tagName==='HR')?i-1:i;
+   });
+   if(start>0){
+    var fc=document.createElement('div');fc.className='card';fc.id='dfcat-food-card';
+    nodes.slice(start).forEach(function(n){fc.appendChild(n)});
+    moveTo(fc,'food');
+   }
+  }
+  moveTo(mgr,'restaurants');
+ }
+ var ba=el('dfbadmin');
+ if(ba){
+  splitGroups(ba,'banners',[['ভাউচার','vouchers'],['Voucher','vouchers']],'banner');
+  moveTo(ba,'banners');
+ }
+ var cc2=el('dfcc');
+ if(cc2){
+  moveTo(cc2,'design');
+  var body=el('dfccbody');
+  if(body&&body.querySelector('h3'))splitGroups(body,'design',[
+   ['কন্ট্রোল সেন্টার','control'],['Control','control'],
+   ['নোটিফিকেশন পাঠান','control'],
+   ['মানুষ','customers'],['People','customers'],
+   ['অর্ডার — বাতিল','orders'],['Refund','orders'],
+   ['রিপোর্ট','reports'],['Report','reports']
+  ],'cc');
+ }
+ /* Any other stray admin card appended to body/panel goes to dashboard so nothing is lost */
+ document.querySelectorAll('#panel > .card, body > .card').forEach(function(card){
+  if(card.id==='login')return;
+  moveTo(card,'dashboard');
+ });
+ updateCounts();syncLogin();
+}
+function countText(id){
+ var D={};try{D=(typeof DATA!=='undefined'&&DATA)||window.DATA||{}}catch(e){D=window.DATA||{}}
+ function n(x){return Array.isArray(x)?x.length:null}
+ var rests=n(D.restaurants),orders=n(D.orders),riders=n(D.riders),cust=n(D.customers),zones=n(D.zones);
+ var foods=null;
+ if(Array.isArray(D.restaurants))foods=D.restaurants.reduce(function(a,r){return a+((r.menu||[]).length)},0);
+ var banners=document.querySelectorAll('#dfcat-sec-banners .row').length||null;
+ var vouchers=document.querySelectorAll('#dfcat-sec-vouchers .row').length||null;
+ var map={restaurants:rests,food:foods,orders:orders,riders:riders,vendors:rests,customers:cust,zones:zones,banners:banners,vouchers:vouchers};
+ var v=map[id];
+ if(v==null)return '›';
+ return v+(LANG==='en'?' items':'টি');
+}
+function updateCounts(){
+ document.querySelectorAll('[data-cnt]').forEach(function(n){
+  var t=countText(n.getAttribute('data-cnt'));
+  if(n.textContent!==t)n.textContent=t;
+ });
+}
+function syncLogin(){
+ var p=el('panel');
+ document.body.classList.toggle('dfcat-loggedin',!!(p&&p.style.display!=='none'));
+}
+var busy=false;
+function tick(){if(busy)return;busy=true;try{categorize()}catch(e){}busy=false}
+document.addEventListener('click',function(e){
+ if(e.target.closest('#dfnlist .dfnitem'))setTimeout(function(){openCat('orders',true)},150);
+ var fb=e.target.closest('[data-food]');
+ if(fb)setTimeout(function(){openCat('food',true)},80);
+});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
+new MutationObserver(function(){clearTimeout(window._dfcatT);window._dfcatT=setTimeout(tick,60)})
+ .observe(document.body,{childList:true,subtree:true});
+setInterval(tick,2500);
+})();
+</script>
+<!-- /DF-ADMIN-CATEGORIES -->
+
 </body></html>
