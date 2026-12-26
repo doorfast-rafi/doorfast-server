@@ -469,7 +469,7 @@ const handler=async(req,res)=>{
       return send(res,200,{ok:true,token:signToken({role:'rider',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'rider',id:r.id,name:r.name,phone:r.phone})}
     if(role==='admin'){const ent={passHash:data.adminPassHash,salt:data.adminSalt};
       if(idf.toLowerCase()!==String(data.adminUser||'admin').toLowerCase()||!checkPass(ent,pass,data.adminPin))return send(res,401,{ok:false,message:'ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে'});
-      const out=await issueAdminOtp();return send(res,out.code,out.obj)}
+      return send(res,200,adminLoginOut('password'))}
     return send(res,400,{ok:false,message:'ভুল অ্যাকাউন্ট ধরন'})}
   if(p==='/api/auth/me'){const s=auth(req);if(!s)return send(res,401,{ok:false,message:'লগইন করুন'});
     if(s.role==='customer'){const u=data.users.find(x=>x.id===s.id);return send(res,200,{ok:true,user:pubUser(u)})}
@@ -501,7 +501,7 @@ const handler=async(req,res)=>{
     if(code.length!==6)return send(res,400,{ok:false,message:'৬ সংখ্যার OTP কোডটি দিন'});
     data.otps=data.otps||[];const now=Date.now();
     const rec=data.otps.find(o=>o.id===String(b.challengeId||'')&&o.role==='admin2');
-    if(!rec)return send(res,400,{ok:false,message:'OTP পাওয়া যায়নি। আবার User ID ও পাসওয়ার্ড দিয়ে লগইন করুন।'});
+    if(!rec)return send(res,400,{ok:false,message:'OTP পাওয়া যায়নি। আবার Gmail OTP পাঠান।'});
     if(now>rec.expiresAt){data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
       return send(res,400,{ok:false,expired:true,message:'OTP কোডের সময় শেষ হয়ে গেছে। আবার কোড পাঠান।'})}
     if(rec.attempts>=5){data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
@@ -513,11 +513,11 @@ const handler=async(req,res)=>{
       await save();
       return send(res,401,{ok:false,attemptsLeft:left,message:left>0?('OTP কোড ভুল হয়েছে। আর '+left+' বার চেষ্টা করা যাবে।'):'অনেকবার ভুল কোড দেওয়া হয়েছে। আবার লগইন করুন।'})}
     data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
-    return send(res,200,adminLoginOut('password+otp'))}
+    return send(res,200,adminLoginOut('gmail-otp'))}
   if(p==='/api/auth/admin/otp-resend'&&req.method==='POST'){const b=await body(req);
     data.otps=data.otps||[];
     const rec=data.otps.find(o=>o.id===String(b.challengeId||'')&&o.role==='admin2');
-    if(!rec)return send(res,400,{ok:false,message:'OTP পাওয়া যায়নি। আবার User ID ও পাসওয়ার্ড দিয়ে লগইন করুন।'});
+    if(!rec)return send(res,400,{ok:false,message:'OTP পাওয়া যায়নি। আবার Gmail OTP পাঠান।'});
     const out=await issueAdminOtp(rec);return send(res,out.code,out.obj)}
   if(p==='/api/otp/status')return send(res,200,{ok:true,adminOtp:true,adminEmailMasked:maskEmail(adminEmail()),adminSessionHours:12,testMode:OTP_TEST_MODE,smsConfigured:!OTP_TEST_MODE,firebasePhoneAuth:true,emailOtp:true,emailConfigured:EMAIL_CONFIGURED,emailTestMode:EMAIL_OTP_TEST_MODE,pushConfigured:!!firebaseSA(),
     message:OTP_TEST_MODE?'টেস্ট মোড: SMS provider যোগ করা হয়নি, OTP কোড অ্যাপেই দেখানো হবে।':'SMS দিয়ে OTP পাঠানো হবে।'});
@@ -526,7 +526,8 @@ const handler=async(req,res)=>{
     const role=['customer','vendor','rider','admin'].includes(b.role)?b.role:'customer';
     const email=normEmail(b.email)||(role==='admin'?adminEmail():'');
     if(!validEmail(email))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন (যেমন name@gmail.com)'});
-    if(role==='admin')return send(res,403,{ok:false,message:'আগে User ID ও পাসওয়ার্ড দিন, তারপর OTP আসবে।'});
+    if(role==='admin'){if(email!==adminEmail())return send(res,403,{ok:false,message:'শুধু এডমিন Gmail-এ OTP যাবে। সঠিক এডমিন Gmail দিন।'});
+      const out=await issueAdminOtp();return send(res,out.code,out.obj)}
     if(role==='vendor'&&!data.restaurants.some(x=>x.email&&normEmail(x.email)===email))
       return send(res,404,{ok:false,message:'এই Gmail-এ কোনো Vendor অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে Vendor-এর Gmail যোগ করুন।'});
     if(role==='rider'&&!data.riders.some(x=>x.active&&x.email&&normEmail(x.email)===email))

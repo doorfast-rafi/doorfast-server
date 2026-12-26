@@ -1888,4 +1888,183 @@ window.confirm=function(m){return _confirm.call(window,tr(String(m)))};
 #dfbell{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;max-width:40px!important;max-height:40px!important;padding:0!important;margin:0!important;border-radius:12px!important;font-size:19px!important;line-height:40px!important;box-shadow:none!important;overflow:visible!important}
 #dflang{width:auto!important;height:26px!important;min-width:0!important;min-height:26px!important;max-width:110px!important;max-height:26px!important;padding:3px 10px!important;margin:0!important;border-radius:999px!important;font-size:11.5px!important;line-height:20px!important;box-shadow:0 2px 8px rgba(0,0,0,.22)!important;overflow:hidden!important;white-space:nowrap!important}
 </style>
+<!-- DF-ADMIN-SHOTFIX v1 : bottom nav back to Home/Orders/+/Riders/Profile, folder text horizontal, bell in corner -->
+<style id="df-admin-shotfix">
+/* Bell in top-right corner, never stuck to the title */
+header{padding-right:118px!important}
+header h1{max-width:calc(100vw - 190px)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+#dfbell{position:fixed!important;top:14px!important;right:12px!important;left:auto!important;width:40px!important;height:40px!important;background:rgba(255,255,255,.12)!important;border-radius:12px!important;z-index:1003!important}
+#dfavatar{top:16px!important;right:60px!important}
+#dfham{display:none!important}
+#dflang{top:58px!important;right:12px!important}
+/* Folder cards: icon on top, name horizontal full-width below (no letter-by-letter) */
+button.dfcat-folder,.dfcat-folder{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:7px!important;min-height:104px!important;padding:12px 11px!important}
+.dfcat-folder .ic{width:38px!important;height:38px!important;flex:0 0 38px!important;font-size:20px!important;margin:0!important}
+.dfcat-folder .tx{display:block!important;width:100%!important;min-width:0!important;flex:none!important}
+.dfcat-folder b{display:block!important;width:100%!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;word-break:normal!important;overflow-wrap:normal!important;writing-mode:horizontal-tb!important;line-height:1.35!important;font-size:14px!important}
+.dfcat-folder .cnt{display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;margin-top:3px!important}
+.dfcat-folder .arr{right:10px!important;bottom:8px!important}
+/* Bottom nav: ONLY Home, Orders, center +, Riders, Profile (previous design) */
+#dfcat-bottom{overflow:visible!important;align-items:flex-end!important}
+#dfcat-bottom .dfcat-navbtn:not([data-cat="dashboard"]):not([data-cat="orders"]):not([data-cat="riders"]):not([data-cat="settings"]){display:none!important}
+#dfcat-bottom .dfcat-navbtn{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;flex:1 1 0!important;min-width:0!important;min-height:54px!important;padding:6px 2px!important;gap:2px!important}
+#dfcat-bottom .dfcat-navbtn span{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;max-width:100%!important}
+#dfcat-bottom .dfcat-navbtn[data-cat="dashboard"]{order:1!important}
+#dfcat-bottom .dfcat-navbtn[data-cat="orders"]{order:2!important}
+#dfcat-bottom #dfplus{order:3!important;flex:0 0 56px!important}
+#dfcat-bottom .dfcat-navbtn[data-cat="riders"]{order:4!important}
+#dfcat-bottom .dfcat-navbtn[data-cat="settings"]{order:5!important}
+@media(min-width:900px){#dfcat-bottom{display:none!important}button.dfcat-folder,.dfcat-folder{min-height:96px!important}}
+</style>
+<script>
+(function(){
+'use strict';
+function fix(){
+ var en=localStorage.getItem('df_lang')==='en';
+ /* title: drop trailing "Panel" so it never runs into the bell */
+ var h=document.querySelector('header h1');
+ if(h){Array.prototype.forEach.call(h.childNodes,function(n){
+   if(n.nodeType===3&&/DoorFast Admin Panel/.test(n.textContent))n.textContent=n.textContent.replace('DoorFast Admin Panel','DoorFast Admin');});}
+ var bottom=document.getElementById('dfcat-bottom');if(!bottom)return;
+ var labels={dashboard:en?'Home':'হোম',orders:en?'Orders':'অর্ডার',riders:en?'Riders':'রাইডার',settings:en?'Profile':'প্রোফাইল'};
+ var icons={dashboard:'🏠',orders:'🧾',riders:'🛵',settings:'👤'};
+ Object.keys(labels).forEach(function(c){
+  var b=bottom.querySelector('.dfcat-navbtn[data-cat="'+c+'"]');if(!b)return;
+  var want='<span class="ic">'+icons[c]+'</span><span>'+labels[c]+'</span>';
+  if(b.innerHTML!==want)b.innerHTML=want;
+ });
+ if(!document.getElementById('dfplus')){
+  var plus=document.createElement('button');plus.id='dfplus';plus.type='button';plus.textContent='+';
+  plus.setAttribute('aria-label','Add restaurant');
+  plus.onclick=function(){if(window.dfAdminOpenCat)window.dfAdminOpenCat('restaurants',true)};
+  bottom.appendChild(plus);
+ }
+}
+var queued=false;function tick(){if(queued)return;queued=true;setTimeout(function(){queued=false;try{fix()}catch(e){}},90)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
+new MutationObserver(tick).observe(document.body,{childList:true,subtree:true});
+setInterval(function(){try{fix()}catch(e){}},2500);
+})();
+</script>
+<!-- DF-ADMIN-BOTH-LOGIN v1 : choose ID+Password direct OR Gmail OTP -->
+<style id="df-both-login-style">
+#df2step,#dfaotp,.dfaotp-sep{display:none!important}
+#dfboth{border:1.5px solid #fed7aa;background:linear-gradient(180deg,#fff7ed,#fff);border-radius:16px;padding:16px;margin:10px 0;text-align:left}
+#dfboth h4{margin:0 0 4px;color:#10243a;font-size:16px}
+#dfboth small{color:#475569;line-height:1.6}
+#dfboth input{width:100%;box-sizing:border-box;margin:6px 0}
+#dfboth-code{font-size:24px!important;letter-spacing:8px;text-align:center;font-weight:800}
+#dfboth-msg{margin-top:8px;line-height:1.6;font-weight:600}
+.dfboth-tabs{display:flex;gap:8px;margin:10px 0}
+.dfboth-tabs button{flex:1;padding:10px 4px!important;border-radius:999px!important;background:#f1f5f9!important;background-image:none!important;color:#64748b!important;font-size:13px!important;font-weight:800;box-shadow:none!important;margin:0!important}
+.dfboth-tabs button.on{background:#f06400!important;color:#fff!important;box-shadow:0 5px 14px rgba(240,100,0,.3)!important}
+</style>
+<script>
+(function(){
+'use strict';
+var EN=localStorage.getItem('df_lang')==='en';
+function L(bn,en){return EN?en:bn}
+function el(id){return document.getElementById(id)}
+var challengeId='',expLeft=0,resendLeft=0,timer=null;
+function msg(t,ok){var m=el('dfboth-msg');if(m){m.textContent=t;m.style.color=ok?'#067647':'#b42318'}}
+async function post(path,b){
+ var r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+ var j=await r.json().catch(function(){return{}});
+ if(!r.ok)throw new Error(j.message||L('সমস্যা হয়েছে','Something went wrong'));
+ return j}
+function done(j){localStorage.setItem('df_admin_token',j.token);
+ if(j.expiresAt)localStorage.setItem('df_admin_expires',j.expiresAt);
+ msg('✅ '+L('লগইন হয়েছে!','Logged in!'),true);
+ setTimeout(function(){location.reload()},350)}
+function tickT(){
+ var t=el('dfboth-timer');
+ if(t)t.textContent=expLeft>0?('⏳ '+L('কোডের মেয়াদ বাকি ','Code expires in ')+Math.floor(expLeft/60)+':'+(expLeft%60<10?'0':'')+(expLeft%60)):'';
+ var rb=el('dfboth-resend');
+ if(rb){rb.disabled=resendLeft>0;rb.textContent=resendLeft>0?('🔄 '+L('আবার কোড পাঠান','Resend code')+' ('+resendLeft+'s)'):('🔄 '+L('আবার কোড পাঠান','Resend code'))}}
+function startTimers(e,r){expLeft=e||300;resendLeft=r||60;tickT();clearInterval(timer);
+ timer=setInterval(function(){if(expLeft>0)expLeft--;if(resendLeft>0)resendLeft--;tickT();
+  if(expLeft<=0){clearInterval(timer);msg(L('OTP কোডের সময় শেষ। আবার কোড পাঠান।','OTP expired. Send a new code.'))}},1000)}
+function showTab(which){
+ el('dfboth-pane-pass').style.display=which==='pass'?'block':'none';
+ el('dfboth-pane-otp').style.display=which==='otp'?'block':'none';
+ el('dfboth-tab-pass').className=which==='pass'?'on':'';
+ el('dfboth-tab-otp').className=which==='otp'?'on':'';
+ msg('',true)}
+window.dfbothPass=async function(){
+ var uid=(el('auser').value||'').trim(),pw=el('apass').value||'';
+ if(!uid)return msg(L('User ID দিন','Enter User ID'));
+ if(!pw)return msg(L('পাসওয়ার্ড দিন','Enter password'));
+ msg(L('লগইন হচ্ছে…','Logging in…'),true);
+ try{done(await post('/api/auth/login',{role:'admin',username:uid,password:pw}))}
+ catch(e){msg('❌ '+e.message)}};
+window.dfbothSend=async function(){
+ var email=(el('dfboth-email').value||'').trim().toLowerCase();
+ if(!email)return msg(L('Gmail দিন','Enter Gmail'));
+ msg(L('OTP পাঠানো হচ্ছে…','Sending OTP…'),true);
+ try{
+  var j=await post('/api/otp/email/send',{role:'admin',email:email});
+  challengeId=j.challengeId;
+  el('dfboth-step2').style.display='block';
+  msg(j.testMode?('🧪 '+L('টেস্ট মোড — কোড: ','Test mode — code: ')+j.devCode)
+    :('📧 '+L('OTP পাঠানো হয়েছে ','OTP sent to ')+(j.emailMasked||email)+L(' — Gmail ইনবক্স (না পেলে Spam) দেখুন।',' — check Gmail inbox (or Spam).')),true);
+  startTimers(j.expiresIn,j.resendIn);
+  setTimeout(function(){var c=el('dfboth-code');if(c)c.focus()},80);
+ }catch(e){msg('❌ '+e.message)}};
+window.dfbothVerify=async function(){
+ var code=(el('dfboth-code').value||'').replace(/[^0-9]/g,'');
+ if(code.length!==6)return msg(L('৬ সংখ্যার OTP কোডটি দিন','Enter the 6-digit OTP code'));
+ msg(L('যাচাই হচ্ছে…','Verifying…'),true);
+ try{done(await post('/api/auth/admin/otp-verify',{challengeId:challengeId,code:code}))}
+ catch(e){msg('❌ '+e.message)}};
+window.dfbothResend=async function(){
+ try{
+  var j=await post('/api/auth/admin/otp-resend',{challengeId:challengeId});
+  challengeId=j.challengeId;
+  msg(j.testMode?('🧪 '+L('টেস্ট মোড — কোড: ','Test mode — code: ')+j.devCode)
+    :('📧 '+L('OTP আবার পাঠানো হয়েছে ','OTP resent to ')+(j.emailMasked||'')),true);
+  startTimers(j.expiresIn,j.resendIn);
+ }catch(e){msg('❌ '+e.message)}};
+function build(){
+ var login=el('login');if(!login||el('dfboth'))return;
+ var h=login.querySelector('h3');
+ var d=document.createElement('div');d.id='dfboth';
+ d.innerHTML='<h4>🔐 '+L('কীভাবে লগইন করবেন?','How do you want to log in?')+'</h4>'
+  +'<small>'+L('যেকোনো একটা বেছে নিন — User ID + পাসওয়ার্ড, অথবা Gmail OTP।','Choose either one — User ID + password, or Gmail OTP.')+'</small>'
+  +'<div class="dfboth-tabs"><button type="button" id="dfboth-tab-pass" class="on">🔐 User ID + '+L('পাসওয়ার্ড','Password')+'</button>'
+  +'<button type="button" id="dfboth-tab-otp">📧 Gmail OTP</button></div>'
+  +'<div id="dfboth-pane-pass"><div id="dfboth-slot"></div>'
+  +'<button type="button" id="dfboth-login" style="width:100%">🔐 '+L('লগইন করুন','Log in')+'</button></div>'
+  +'<div id="dfboth-pane-otp" style="display:none">'
+  +'<small>'+L('এডমিন Gmail-এ ৬ সংখ্যার OTP কোড যাবে। কোডের মেয়াদ ৫ মিনিট।','A 6-digit OTP will be sent to the admin Gmail. Valid for 5 minutes.')+'</small>'
+  +'<input id="dfboth-email" type="email" autocomplete="email" placeholder="aloramolghor@gmail.com" value="aloramolghor@gmail.com">'
+  +'<button type="button" id="dfboth-send" style="width:100%">📧 '+L('Gmail-এ OTP পাঠান','Send OTP to Gmail')+'</button>'
+  +'<div id="dfboth-step2" style="display:none">'
+  +'<input id="dfboth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------">'
+  +'<button type="button" id="dfboth-verify" style="width:100%">✅ '+L('OTP যাচাই করে লগইন করুন','Verify OTP & log in')+'</button>'
+  +'<div id="dfboth-timer" style="text-align:center;margin-top:6px;color:#475569"></div>'
+  +'<button type="button" class="gray" id="dfboth-resend" style="width:100%">🔄 '+L('আবার কোড পাঠান','Resend code')+'</button></div></div>'
+  +'<div id="dfboth-msg"></div>';
+ if(h&&h.nextSibling)login.insertBefore(d,h.nextSibling);else login.appendChild(d);
+ var slot=el('dfboth-slot'),au=el('auser'),ap=el('apass');
+ if(au){au.placeholder=L('User ID (admin)','User ID (admin)');au.setAttribute('autocomplete','username');slot.appendChild(au)}
+ if(ap){ap.placeholder=L('পাসওয়ার্ড','Password');ap.setAttribute('autocomplete','current-password');slot.appendChild(ap)}
+ login.querySelectorAll('button').forEach(function(b){
+  if((b.getAttribute('onclick')||'').indexOf('loginAcct')>-1)b.style.display='none'});
+ var m=el('msg');if(m)m.style.display='none';
+ el('dfboth-tab-pass').onclick=function(){showTab('pass')};
+ el('dfboth-tab-otp').onclick=function(){showTab('otp')};
+ el('dfboth-login').onclick=dfbothPass;
+ el('dfboth-send').onclick=dfbothSend;
+ el('dfboth-verify').onclick=dfbothVerify;
+ el('dfboth-resend').onclick=dfbothResend;
+ if(ap)ap.onkeydown=function(e){if(e.key==='Enter')dfbothPass()};
+ el('dfboth-email').onkeydown=function(e){if(e.key==='Enter')dfbothSend()};
+ el('dfboth-code').onkeydown=function(e){if(e.key==='Enter')dfbothVerify()};
+}
+var queued=false;function tick(){if(queued)return;queued=true;setTimeout(function(){queued=false;try{build()}catch(e){}},90)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
+new MutationObserver(tick).observe(document.body,{childList:true,subtree:true});
+setInterval(function(){try{build()}catch(e){}},2500);
+})();
+</script>
 </body></html>
