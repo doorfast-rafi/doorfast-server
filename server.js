@@ -263,18 +263,23 @@ function pubOrder(o,viewer){ensureRiderCharge(o);const l=freshLoc(o.riderId),c=f
  const custArea=(o.customer&&o.customer.area)||o.zoneName||'';
  // লুকানো অবস্থায় customer অবজেক্ট whitelist করে পাঠানো হয় (client-এর পাঠানো বাড়তি
  // field-এ exact ঠিকানা/coords থাকলেও যেন leak না হয়) — শুধু নাম ও এলাকা থাকে।
- const customer=showCust?o.customer:{name:(o.customer&&o.customer.name)||'',phone:'•••••',address:custArea,area:custArea,lat:null,lng:null,zoneId:o.zoneId||(o.customer&&o.customer.zoneId)||null};
+ // DF-VENDOR-TRACK (Rafi): vendor sees ONLY customer name; rider live location
+ // only for own RUNNING order after rider accepted (riderId set). Delivered/
+ // cancelled/before-accept: no rider location, no rider phone.
+ const isVendor=!!viewer&&viewer.role==='vendor';
+ const vendorRunning=isVendor&&!!o.riderId&&RIDER_ACTIVE_STATUSES.includes(o.status);
+ const customer=isVendor?{name:(o.customer&&o.customer.name)||''}:showCust?o.customer:{name:(o.customer&&o.customer.name)||'',phone:'•••••',address:custArea,area:custArea,lat:null,lng:null,zoneId:o.zoneId||(o.customer&&o.customer.zoneId)||null};
  return{...o,customer,customerArea:custArea,restaurantArea:restArea,
   customerPhoneMasked:!!stage&&!showCust,restaurantPhoneMasked:!!stage&&!showRest,
   restaurantPhone:showRest?(_r?_r.phone||'':''):'•••••',
-  riderPhone:(o.riderId&&stage!=='offer')?((data.riders.find(x=>x.id===o.riderId)||{}).phone||''):'' ,
+  riderPhone:(o.riderId&&stage!=='offer'&&(!isVendor||vendorRunning))?((data.riders.find(x=>x.id===o.riderId)||{}).phone||''):'' ,
   paymentMethod:payMethod(o),paymentStatus:payStatus(o),payment:payLabel(o),cashCollect:payMethod(o)==='cash'?o.total:0,riderChargeBase:riderFeeCfg().base,riderPerKm:riderFeeCfg().perKm,
   restaurantLat:showRest&&_r?_r.lat:null,restaurantLng:showRest&&_r?_r.lng:null,
   restaurantAddress:showRest?(_r?_r.address||'':''):restArea,
   riderStage:stage,restaurantRevealed:showRest,customerRevealed:showCust,
   chatVendorAllowed:!stage||stage!=='offer',chatCustomerAllowed:!stage||stage==='picked',
-  statusBn:STATUS_BN[o.status]||o.status,riderLocation:(l&&l.fresh)?l:null,
-  customerLocation:showCust&&c&&c.fresh?c:null}}
+  statusBn:STATUS_BN[o.status]||o.status,riderLocation:(!isVendor||vendorRunning)&&(l&&l.fresh)?l:null,
+  customerLocation:!isVendor&&showCust&&c&&c.fresh?c:null}}
 function pubRest(r,full){const{pin,passHash,salt,pv,email,...x}=r;if(full)x.email=email||'';x.minOrder=x.minOrder||50;x.cuisine=x.cuisine||x.cat;x.ratingsCount=x.ratingsCount||(500+((r.id.charCodeAt(1)||1)*137)%1500);
  x.menu=(r.menu||[]).map((m,i)=>{const disc=m.discount!=null?m.discount:[20,15,0,25,10][i%5];return{...m,cat:m.cat||r.cat,desc:m.desc||'যত্ন করে তৈরি, গরম গরম পৌঁছে দেওয়া হয়।',discount:disc,oldPrice:m.oldPrice||(disc?Math.round(m.price*100/(100-disc)):null),popular:m.popular!=null?m.popular:i<2}});return x}
 
@@ -933,11 +938,13 @@ const handler=async(req,res)=>{
     const o=data.orders.find(x=>x.id===id);
     if(!o)return send(res,404,{ok:false,location:null,message:'অর্ডার পাওয়া যায়নি'});
     const acct=sess&&sess.role==='customer'?(data.users||[]).find(x=>x.id===sess.id):null;
-    const allowed=sess&&(sess.role==='admin'||(sess.role==='customer'&&(o.customerId===sess.id||(acct&&acct.phone&&phoneEq(o.customer&&o.customer.phone,acct.phone))))||(sess.role==='vendor'&&o.restaurantId===sess.id)||(sess.role==='rider'&&o.riderId===sess.id)); // DF-SEC: live location login-only
-    if(!allowed)return send(res,401,{ok:false,location:null,message:'লাইভ লোকেশন দেখতে লগইন করুন'});
+    // DF-VENDOR-TRACK: vendor rider-location only own running assigned order
+    const vendorOk=sess.role==='vendor'&&o.restaurantId===sess.id&&!!o.riderId&&RIDER_ACTIVE_STATUSES.includes(o.status);
+    const allowed=sess&&(sess.role==='admin'||(sess.role==='customer'&&(o.customerId===sess.id||(acct&&acct.phone&&phoneEq(o.customer&&o.customer.phone,acct.phone))))||vendorOk||(sess.role==='rider'&&o.riderId===sess.id)); // DF-SEC: live location login-only
+    if(!allowed)return send(res,sess.role==='vendor'?403:401,{ok:false,location:null,riderLocation:null,message:sess.role==='vendor'?'রাইডার ট্র্যাকিং শুধু চলমান অর্ডারে রাইডার গ্রহণ করার পর পাওয়া যাবে।':'লাইভ লোকেশন দেখতে লগইন করুন'});
     const zone=data.zones.find(z=>z.id===o.zoneId);
     // DF-STAGED-REVEAL: রাইডার কাস্টমারের লোকেশন (live বা pin) শুধু pickup-এর পর দেখবে
-    const riderCustHidden=sess.role==='rider'&&!['delivering','delivered'].includes(o.status);
+    const riderCustHidden=sess.role==='vendor'||(sess.role==='rider'&&!['delivering','delivered'].includes(o.status));
     const cl=riderCustHidden?null:freshCustomerLoc(o);
     const custLive=(cl&&cl.fresh)?cl:null;
     const base={ok:true,orderId:o.id,status:o.status,statusBn:STATUS_BN[o.status]||o.status,riderName:o.riderName||null,
@@ -1003,14 +1010,14 @@ const handler=async(req,res)=>{
     if(p==='/api/vendor/orders'){if(processDispatch())await save();const mine=data.orders.filter(o=>o.restaurantId===s.id);const now=Date.now();
       const stat=days=>{const list=mine.filter(o=>o.status==='delivered'&&now-new Date(o.createdAt).getTime()<=days*86400000);
         return{orders:list.length,sales:list.reduce((a,o)=>a+(o.subtotal||0),0),cashSales:list.filter(o=>payMethod(o)==='cash').reduce((a,o)=>a+(o.total||0),0),paidSales:list.filter(o=>payMethod(o)==='online').reduce((a,o)=>a+(o.total||0),0)}};
-      return send(res,200,{orders:mine.map(o=>pubOrder(o)),restaurant:pubRest(r,true),stats:{day:stat(1),week:stat(7),month:stat(30)}})}
+      return send(res,200,{orders:mine.map(o=>pubOrder(o,{role:'vendor',id:s.id})),restaurant:pubRest(r,true),stats:{day:stat(1),week:stat(7),month:stat(30)}})}
     let m=p.match(/^\/api\/vendor\/orders\/(.+)\/status$/);
     if(m&&req.method==='POST'){const b=await body(req);const o=data.orders.find(x=>x.id===m[1]&&x.restaurantId===s.id);
       if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
       if(!['accepted','preparing','ready','rejected','delivered'].includes(b.status))return send(res,400,{ok:false,message:'ভুল স্ট্যাটাস'});
       const flow={new:['accepted','rejected'],accepted:['preparing','rejected'],preparing:['ready'],ready:(o.fulfillment==='pickup'?['delivered']:[]),rider_assigned:[],delivering:[],delivered:[],rejected:[],cancelled:[]};
       if(!(flow[o.status]||[]).includes(b.status))return send(res,400,{ok:false,message:'এই অবস্থা থেকে এটা করা যাবে না (এখন: '+(STATUS_BN[o.status]||o.status)+')'});
-      o.status=b.status;o.history.push({status:b.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o)})}
+      o.status=b.status;o.history.push({status:b.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o,{role:'vendor',id:s.id})})}
     if(p==='/api/vendor/restaurant'&&req.method==='POST'){const b=await body(req);if(typeof b.open==='boolean')r.open=b.open;if(b.image!=null)return send(res,403,{ok:false,message:'ছবি শুধু এডমিন প্যানেল থেকে বদলানো যাবে'});await save();return send(res,200,{ok:true,restaurant:pubRest(r,true)})}
     if(p==='/api/vendor/menu'&&req.method==='POST'){const b=await body(req);const it=r.menu.find(x=>x.id===b.itemId);if(it&&typeof b.available==='boolean')it.available=b.available;await save();return send(res,200,{ok:true,restaurant:pubRest(r,true)})}
     if(p==='/api/vendor/menu/manage'&&req.method==='POST'){return send(res,403,{ok:false,message:'খাবার যোগ/মুছা/দাম বদল শুধু এডমিন প্যানেল থেকে হবে। Vendor শুধু খাবার চালু/বন্ধ করতে পারবে।'})}
