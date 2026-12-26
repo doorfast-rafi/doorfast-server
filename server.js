@@ -80,8 +80,16 @@ function freshLoc(riderId){const l=riderId&&data.riderLocations?data.riderLocati
 function freshCustomerLoc(o){const l=o&&o.customerLocation;if(!l)return null;
  const age=Date.now()-new Date(l.updatedAt).getTime();
  return {...l,ageSeconds:Math.max(0,Math.round(age/1000)),fresh:age<10*60*1000}}
-function pubOrder(o){const l=freshLoc(o.riderId),c=freshCustomerLoc(o);
- const _r=data.restaurants.find(x=>x.id===o.restaurantId);return{...o,restaurantLat:_r?_r.lat:null,restaurantLng:_r?_r.lng:null,restaurantAddress:_r?_r.address:'',statusBn:STATUS_BN[o.status]||o.status,riderLocation:(l&&l.fresh)?l:null,customerLocation:(c&&c.fresh)?c:null}}
+function payMethod(o){return o.paymentMethod==='online'?'online':'cash'}
+function payStatus(o){return payMethod(o)==='online'?'paid':'collect'}
+function payLabel(o){return payMethod(o)==='online'?'অনলাইন পেমেন্ট':'ক্যাশ অন ডেলিভারি'}
+function maskPhone(ph){const d=String(ph||'');return d.length>5?d.slice(0,3)+'•••••'+d.slice(-2):'•••••'}
+function pubOrder(o,viewer){const l=freshLoc(o.riderId),c=freshCustomerLoc(o);
+ const _r=data.restaurants.find(x=>x.id===o.restaurantId);
+ // রাইডার অর্ডার গ্রহণের আগে কাস্টমার ও Vendor-এর নম্বর দেখবে না (সার্ভার থেকেই লুকানো)
+ const hidePhones=viewer&&viewer.role==='rider'&&o.riderId!==viewer.id;
+ const customer=hidePhones?{...o.customer,phone:maskPhone(o.customer&&o.customer.phone)}:o.customer;
+ return{...o,customer,customerPhoneMasked:!!hidePhones,restaurantPhone:hidePhones?maskPhone(_r&&_r.phone):(_r?_r.phone||'':''),riderPhone:o.riderId?((data.riders.find(x=>x.id===o.riderId)||{}).phone||''):'' ,paymentMethod:payMethod(o),paymentStatus:payStatus(o),payment:payLabel(o),cashCollect:payMethod(o)==='cash'?o.total:0,restaurantLat:_r?_r.lat:null,restaurantLng:_r?_r.lng:null,restaurantAddress:_r?_r.address:'',statusBn:STATUS_BN[o.status]||o.status,riderLocation:(l&&l.fresh)?l:null,customerLocation:(c&&c.fresh)?c:null}}
 function pubRest(r){const{pin,passHash,salt,pv,...x}=r;x.minOrder=x.minOrder||50;x.cuisine=x.cuisine||x.cat;x.ratingsCount=x.ratingsCount||(500+((r.id.charCodeAt(1)||1)*137)%1500);
  x.menu=(r.menu||[]).map((m,i)=>{const disc=m.discount!=null?m.discount:[20,15,0,25,10][i%5];return{...m,cat:m.cat||r.cat,desc:m.desc||'যত্ন করে তৈরি, গরম গরম পৌঁছে দেওয়া হয়।',discount:disc,oldPrice:m.oldPrice||(disc?Math.round(m.price*100/(100-disc)):null),popular:m.popular!=null?m.popular:i<2}});return x}
 
@@ -95,7 +103,7 @@ function notifyCustomer(o,title,body){notify('customer',o.customerId||normPhone(
 function notifyVendor(o,title,body){notify('vendor',o.restaurantId,title,body,o.id)}
 function notifyAdmin(o,title,body){notify('admin','admin',title,body,o&&o.id)}
 function notifyRider(o,riderId,title,body){notify('rider',riderId,title,body,o&&o.id)}
-function orderBrief(o){return '#'+o.id+' • '+(o.restaurantName||'')+' • মোট ৳'+o.total}
+function orderBrief(o){return '#'+o.id+' • '+(o.restaurantName||'')+' • মোট ৳'+o.total+' • '+(payMethod(o)==='online'?'✅ Paid (অনলাইন)':'💵 Cash Collect ৳'+o.total)}
 function notifyStatus(o){
  const st=o.status;
  if(st==='accepted')notifyCustomer(o,'✅ অর্ডার গ্রহণ করা হয়েছে',orderBrief(o)+' — রেস্টুরেন্ট আপনার অর্ডার গ্রহণ করেছে।');
@@ -585,7 +593,8 @@ const handler=async(req,res)=>{
     let fee=fulfillment==='pickup'?0:(sub>=300&&r.id==='r2'?0:r.fee);let discount=0,voucherCode=null;
     if(b.voucherCode){const vc=voucherCalc(b.voucherCode,sub,fee,b.customer.phone,acct?acct.id:null);if(vc.err)return send(res,400,{ok:false,message:vc.err});discount=vc.discount;if(vc.freeDel)fee=0;voucherCode=vc.voucher.code}
     const platformFee=5,vat=Math.round((sub-discount)*0.05);
-    const o={customerId:acct?acct.id:null,id:'DF'+Date.now().toString().slice(-6)+Math.floor(Math.random()*90+10),restaurantId:r.id,restaurantName:r.name,customer:b.customer,items,subtotal:sub,deliveryFee:fee,discount,platformFee,vat,voucherCode,fulfillment,cutlery:!!b.cutlery,total:Math.max(0,sub-discount+fee+platformFee+vat),payment:'ক্যাশ অন ডেলিভারি',status:'new',riderId:null,riderName:null,zoneId:z.zone.id,zoneName:z.zone.name,createdAt:new Date().toISOString(),history:[{status:'new',at:new Date().toISOString()}]};
+    const paymentMethod=b.paymentMethod==='online'?'online':'cash';
+    const o={customerId:acct?acct.id:null,id:'DF'+Date.now().toString().slice(-6)+Math.floor(Math.random()*90+10),restaurantId:r.id,restaurantName:r.name,customer:b.customer,items,subtotal:sub,deliveryFee:fee,discount,platformFee,vat,voucherCode,fulfillment,cutlery:!!b.cutlery,total:Math.max(0,sub-discount+fee+platformFee+vat),paymentMethod,paymentStatus:paymentMethod==='online'?'paid':'collect',payment:paymentMethod==='online'?'অনলাইন পেমেন্ট':'ক্যাশ অন ডেলিভারি',paidAt:paymentMethod==='online'?new Date().toISOString():null,status:'new',riderId:null,riderName:null,zoneId:z.zone.id,zoneName:z.zone.name,createdAt:new Date().toISOString(),history:[{status:'new',at:new Date().toISOString()}]};
     data.orders.unshift(o);notifyVendor(o,'🔔 নতুন অর্ডার এসেছে',orderBrief(o)+' • '+(o.customer.name||'')+' • '+(o.customer.address||''));notifyAdmin(o,'🔔 নতুন অর্ডার',orderBrief(o));notifyCustomer(o,'🎉 অর্ডার সফল হয়েছে',orderBrief(o)+' — রেস্টুরেন্টের গ্রহণের অপেক্ষায়।');await save();return send(res,201,{ok:true,order:pubOrder(o),message:'অর্ডার সফল হয়েছে 🎉'})}
   if(p==='/api/orders'&&req.method==='GET'){const phone=u.searchParams.get('phone'),id=u.searchParams.get('id');
     let list=data.orders;if(id)list=list.filter(o=>o.id===id);if(phone)list=list.filter(o=>o.customer.phone===phone);
@@ -632,20 +641,30 @@ const handler=async(req,res)=>{
     if(changed)await save();
     const list=(data.notifications||[]).filter(match);
     return send(res,200,{ok:true,changed,unread:list.filter(n=>!n.read).length})}
-  // order chat vendor <-> rider
+  // order chat: rider <-> vendor এবং rider <-> customer (আলাদা channel)
   if(p==='/api/chat'&&(req.method==='GET'||req.method==='POST')){const s=auth(req);
-    if(!s||!['vendor','rider'].includes(s.role))return send(res,401,{ok:false,message:'লগইন করুন'});
     const b=req.method==='POST'?await body(req):{};const oid=b.orderId||u.searchParams.get('orderId');
     const o=data.orders.find(x=>x.id===oid);if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
-    const mine=s.role==='vendor'?o.restaurantId===s.id:o.riderId===s.id;
-    if(!mine)return send(res,403,{ok:false,message:'এই অর্ডারের চ্যাট আপনার নয়'});
+    let role=null,fromId='',fromName='';
+    if(s&&s.role==='vendor'&&o.restaurantId===s.id){role='vendor';fromId=String(s.id);fromName=s.name||'Vendor'}
+    else if(s&&s.role==='rider'&&o.riderId===s.id){role='rider';fromId=String(s.id);fromName=s.name||'রাইডার'}
+    else{const ph=normPhone(b.phone||u.searchParams.get('phone')||'');
+      const custAcct=s&&s.role==='customer'&&o.customerId&&o.customerId===s.id;
+      if(custAcct||(ph&&validPhone(ph)&&ph===normPhone(o.customer&&o.customer.phone))){role='customer';fromId=String((s&&s.id)||ph);fromName=(o.customer&&o.customer.name)||'কাস্টমার'}}
+    if(!role)return send(res,403,{ok:false,message:'এই অর্ডারের চ্যাট আপনার নয়। অর্ডারের মোবাইল নম্বর দিয়ে চেষ্টা করুন।'});
+    let channel=b.channel||u.searchParams.get('channel')||(role==='customer'?'customer':'vendor');
+    if(!['vendor','customer'].includes(channel))channel='vendor';
+    if(role==='vendor'&&channel!=='vendor')return send(res,403,{ok:false,message:'Vendor শুধু রাইডারের সাথে চ্যাট করতে পারবে'});
+    if(role==='customer'&&channel!=='customer')return send(res,403,{ok:false,message:'কাস্টমার শুধু রাইডারের সাথে চ্যাট করতে পারবে'});
     data.messages=data.messages||[];
-    if(req.method==='GET')return send(res,200,{messages:data.messages.filter(m=>m.orderId===oid)});
+    if(req.method==='GET')return send(res,200,{channel,messages:data.messages.filter(m=>m.orderId===oid&&(m.channel||'vendor')===channel)});
     const text=String(b.text||'').trim().slice(0,500);if(!text)return send(res,400,{ok:false,message:'মেসেজ লিখুন'});
-    const msg={id:'m'+Date.now()+Math.floor(Math.random()*9999),orderId:oid,fromRole:s.role,fromId:String(s.id),fromName:s.name||(s.role==='vendor'?'Vendor':'রাইডার'),text,createdAt:new Date().toISOString()};
+    const msg={id:'m'+Date.now()+Math.floor(Math.random()*9999),orderId:oid,channel,fromRole:role,fromId,fromName,text,createdAt:new Date().toISOString()};
     data.messages.push(msg);if(data.messages.length>2000)data.messages=data.messages.slice(-2000);
-    if(s.role==='vendor'&&o.riderId)notifyRider(o,o.riderId,'💬 Vendor-এর মেসেজ','#'+o.id+': '+text.slice(0,80));
-    if(s.role==='rider')notifyVendor(o,'💬 রাইডারের মেসেজ','#'+o.id+': '+text.slice(0,80));
+    if(role==='vendor'&&o.riderId)notifyRider(o,o.riderId,'💬 Vendor-এর মেসেজ','#'+o.id+': '+text.slice(0,80));
+    if(role==='customer'&&o.riderId)notifyRider(o,o.riderId,'💬 কাস্টমারের মেসেজ','#'+o.id+': '+text.slice(0,80));
+    if(role==='rider'&&channel==='vendor')notifyVendor(o,'💬 রাইডারের মেসেজ','#'+o.id+': '+text.slice(0,80));
+    if(role==='rider'&&channel==='customer')notifyCustomer(o,'💬 রাইডারের মেসেজ','#'+o.id+': '+text.slice(0,80));
     await save();return send(res,201,{ok:true,message:msg})}
 
   // vendor
@@ -653,7 +672,7 @@ const handler=async(req,res)=>{
     const r=data.restaurants.find(x=>x.id===s.id);
     if(p==='/api/vendor/orders'){const mine=data.orders.filter(o=>o.restaurantId===s.id);const now=Date.now();
       const stat=days=>{const list=mine.filter(o=>o.status==='delivered'&&now-new Date(o.createdAt).getTime()<=days*86400000);
-        return{orders:list.length,sales:list.reduce((a,o)=>a+(o.subtotal||0),0)}};
+        return{orders:list.length,sales:list.reduce((a,o)=>a+(o.subtotal||0),0),cashSales:list.filter(o=>payMethod(o)==='cash').reduce((a,o)=>a+(o.total||0),0),paidSales:list.filter(o=>payMethod(o)==='online').reduce((a,o)=>a+(o.total||0),0)}};
       return send(res,200,{orders:mine.map(pubOrder),restaurant:pubRest(r),stats:{day:stat(1),week:stat(7),month:stat(30)}})}
     let m=p.match(/^\/api\/vendor\/orders\/(.+)\/status$/);
     if(m&&req.method==='POST'){const b=await body(req);const o=data.orders.find(x=>x.id===m[1]&&x.restaurantId===s.id);
@@ -687,12 +706,13 @@ const handler=async(req,res)=>{
       await save();return send(res,200,{ok:true,sessions:me.sessions,message:'সেশন সেভ হয়েছে ✅'})}
     if(p==='/api/rider/orders'){const today=new Date().toDateString();
       const me=data.riders.find(x=>x.id===s.id)||{};const online=me.online!==false;
-      if(processDispatch())await save();const avail=online?data.orders.filter(o=>o.status==='ready'&&!o.riderId&&o.fulfillment!=='pickup'&&(o.offerRiderId===s.id||o.pool)).map(pubOrder):[];
+      if(processDispatch())await save();const avail=online?data.orders.filter(o=>o.status==='ready'&&!o.riderId&&o.fulfillment!=='pickup'&&(o.offerRiderId===s.id||o.pool)).map(o=>pubOrder(o,{role:'rider',id:s.id})):[];
       const mineRaw=data.orders.filter(o=>o.riderId===s.id);
       const earn=mineRaw.filter(o=>o.status==='delivered'&&new Date(o.createdAt).toDateString()===today).reduce((a,o)=>a+(o.riderCharge||o.deliveryFee||0),0);
       const now=Date.now();const del=mineRaw.filter(o=>o.status==='delivered');
       const wstat=days=>{const l=del.filter(o=>now-new Date(o.createdAt).getTime()<=days*86400000);
-        return{deliveries:l.length,earnings:l.reduce((a,o)=>a+(o.riderCharge||o.deliveryFee||0),0),cash:l.reduce((a,o)=>a+(o.total||0),0)}};
+        const ch=l.filter(o=>payMethod(o)==='cash'),on=l.filter(o=>payMethod(o)==='online');
+        return{deliveries:l.length,earnings:l.reduce((a,o)=>a+(o.riderCharge||o.deliveryFee||0),0),cash:ch.reduce((a,o)=>a+(o.total||0),0),cashCollected:ch.reduce((a,o)=>a+(o.total||0),0),cashEarnings:ch.reduce((a,o)=>a+(o.riderCharge||o.deliveryFee||0),0),paidTotal:on.reduce((a,o)=>a+(o.total||0),0),paidEarnings:on.reduce((a,o)=>a+(o.riderCharge||o.deliveryFee||0),0)}};
       const yday=new Date(Date.now()-86400000).toDateString();
       const yList=del.filter(o=>new Date(o.createdAt).toDateString()===yday);
       const stats={today:{deliveries:del.filter(o=>new Date(o.createdAt).toDateString()===today).length,
@@ -701,8 +721,8 @@ const handler=async(req,res)=>{
         week:{deliveries:wstat(7).deliveries,income:wstat(7).earnings},
         month:{deliveries:wstat(30).deliveries,income:wstat(30).earnings}};
       const wallet={day:wstat(1),week:wstat(7),month:wstat(30),stats,
-        payouts:del.slice(0,30).map(o=>({id:o.id,at:o.createdAt,fee:o.riderCharge||o.deliveryFee,total:o.total,km:o.chargeKm?o.chargeKm.total:null}))};
-      return send(res,200,{available:avail,mine:mineRaw.map(pubOrder),earningsToday:earn,
+        payouts:del.slice(0,30).map(o=>({id:o.id,at:o.createdAt,fee:o.riderCharge||o.deliveryFee,total:o.total,paymentMethod:payMethod(o),paymentStatus:payStatus(o),cashCollect:payMethod(o)==='cash'?o.total:0,km:o.chargeKm?o.chargeKm.total:null}))};
+      return send(res,200,{available:avail,mine:mineRaw.map(o=>pubOrder(o,{role:'rider',id:s.id})),earningsToday:earn,
         rider:{id:me.id,name:me.name,phone:me.phone||'',email:me.email||'',online,sessions:me.sessions||[]},wallet})}
     let m=p.match(/^\/api\/rider\/orders\/(.+)\/(accept|pickup|delivered|decline)$/);
     if(m&&req.method==='POST'){const o=data.orders.find(x=>x.id===m[1]);if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
@@ -715,7 +735,7 @@ const handler=async(req,res)=>{
         const me2=data.riders.find(x=>x.id===s.id);if(me2&&me2.online===false)return send(res,403,{ok:false,message:'আপনি Offline আছেন। Online হয়ে অর্ডার নিন।'});if(o.status!=='ready'&&o.status!=='rider_assigned')return send(res,400,{ok:false,message:'অর্ডার এখনো তৈরি হয়নি'});if(o.riderId&&o.riderId!==s.id)return send(res,400,{ok:false,message:'অন্য রাইডার নিয়েছে'});o.riderId=s.id;o.riderName=s.name;o.status='rider_assigned';const cc=riderChargeCalc(o,s.id);o.riderCharge=cc.charge;o.chargeKm=cc.km;o.offerRiderId=null;o.offerExpiresAt=null}
       if(m[2]==='pickup'){if(o.status!=='rider_assigned')return send(res,400,{ok:false,message:'আগে ডেলিভারি নিন'});if(o.riderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার আপনার নয়'});o.status='delivering'}
       if(m[2]==='delivered'){if(o.status!=='delivering')return send(res,400,{ok:false,message:'আগে পিকআপ করুন'});if(o.riderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার আপনার নয়'});o.status='delivered'}
-      o.history.push({status:o.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o)})}
+      o.history.push({status:o.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o,{role:'rider',id:s.id})})}
   }
   // admin
   if(p.startsWith('/api/admin/')){const s=auth(req);if(!s||s.role!=='admin')return send(res,401,{ok:false,message:'এডমিন লগইন করুন'});
@@ -724,7 +744,7 @@ const handler=async(req,res)=>{
         orders:data.orders.map(pubOrder),banners:data.banners||[],vouchers:data.vouchers||[],otp:{testMode:EMAIL_OTP_TEST_MODE,emailConfigured:EMAIL_CONFIGURED,emailTestMode:EMAIL_OTP_TEST_MODE,pushConfigured:!!firebaseSA()},riderLocations:data.riders.map(r=>freshLoc(r.id)).filter(Boolean),
         settings:data.settings||{riderBaseFee:30,riderPerKm:10},stats:{totalOrders:data.orders.length,todayOrders:data.orders.filter(o=>new Date(o.createdAt).toDateString()===today).length,
         pending:data.orders.filter(o=>!['delivered','rejected','cancelled'].includes(o.status)).length,
-        sales:data.orders.filter(o=>o.status==='delivered').reduce((a,o)=>a+o.total,0)}})}
+        sales:data.orders.filter(o=>o.status==='delivered').reduce((a,o)=>a+o.total,0),cashSales:data.orders.filter(o=>o.status==='delivered'&&payMethod(o)==='cash').reduce((a,o)=>a+o.total,0),paidSales:data.orders.filter(o=>o.status==='delivered'&&payMethod(o)==='online').reduce((a,o)=>a+o.total,0)}})}
     if(p==='/api/admin/banners'&&req.method==='POST'){const b=await body(req);data.banners=data.banners||[];
       if(b.action==='add'){if(!b.title)return send(res,400,{ok:false,message:'ব্যানারের লেখা দিন'});data.banners.push({id:'b'+Date.now(),title:String(b.title).slice(0,80),sub:String(b.sub||'').slice(0,80),emoji:String(b.emoji||'🎉').slice(0,4),bg:'linear-gradient(120deg,#ea580c,#f59e0b)',active:true})}
       else if(b.action==='toggle'){const x=data.banners.find(y=>y.id===b.id);if(x)x.active=b.active!==false}
