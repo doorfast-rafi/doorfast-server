@@ -83,14 +83,14 @@ function setLoc(loc,announce=true){LOC_SEQ++;LOC=loc;try{localStorage.setItem('d
 const FALLBACK=[{id:'r1',name:'হাজী বিরিয়ানি হাউস',emoji:'🍛',cat:'বিরিয়ানি',rating:4.8,time:'25-35 মিনিট',fee:40,offer:'২০% ছাড়',open:true,menu:[{id:'x1',name:'কাচ্চি বিরিয়ানি',price:320,emoji:'🍛',available:true},{id:'x2',name:'মোরগ পোলাও',price:280,emoji:'🍗',available:true}]}];
 async function init(){$('app').innerHTML='<div class="card">⏳ লোড হচ্ছে… একটু অপেক্ষা করুন।</div>';
  try{const [z,r]=await Promise.all([api('/api/zones'),api('/api/restaurants')]);ZONE=z.zones;RESTS=r.restaurants;const az=ZONE.find(x=>x.active);if(az&&(!LOC||LOC.source==='test')){LOC={lat:az.lat,lng:az.lng,zoneId:az.id,source:'test',label:az.name+' (টেস্ট মোড, জোনের ভেতরে)'};try{localStorage.setItem('df_loc',JSON.stringify(LOC))}catch(e){}}render();if(window.dfMarkUpdated)dfMarkUpdated()}
-catch(e){RESTS=FALLBACK;render('⚠️ যুক্ত হওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন। <button class="gray" onclick="init()">🔄 আবার চেষ্টা</button>')}}
+catch(e){RESTS=FALLBACK;render('⚠️ যুক্ত হওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন। <button class="gray" onclick="init()">আবার চেষ্টা</button>')}}
 function nav(v){VIEW=v;render()}
 function cartCount(){return Object.values(CART).reduce((a,b)=>a+b.qty,0)}
 function render(notice=''){let h=notice?`<div class="notice">${notice}</div>`:'';
  if(VIEW==='home'){h+=`<div class="notice ${LOC?'ok':''}">📍 ${LOC?('অর্ডারের লোকেশন: '+LOC.label):'অর্ডারের আগে লোকেশন দিন — শুধু ডেলিভারি জোনের ভেতরে অর্ডার করা যাবে।'}${LOC?'<br><span class="meta">'+(LOC.source==='test'?'টেস্ট মোড চালু — অর্ডার এই জোনের লোকেশনেই যাবে, ফোনের আসল GPS যেখানেই থাকুক। আসল লোকেশনে অর্ডার করতে “আমার লোকেশন নিন” চাপুন।':LOC.source==='gps'?'আসল GPS লোকেশন বেছে নেওয়া হয়েছে — অর্ডার এই লোকেশনেই যাবে।':'টেস্ট: জোনের বাইরে বেছে নেওয়া হয়েছে — এই অবস্থায় অর্ডার হবে না।')+'</span>':''}<br><br>
  <button class="gray" onclick="gps()">📍 আমার লোকেশন নিন</button>
  <button class="gray" onclick="testLoc(true)">টেস্ট: জোনের ভেতরে</button>
- <button class="gray" onclick="testLoc(false)">টেস্ট: জোনের বাইরে</button> <button class="gray" onclick="refreshData()">🔄 রিফ্রেশ</button></div>`;
+ <button class="gray" onclick="testLoc(false)">টেস্ট: জোনের বাইরে</button> <button class="gray" onclick="refreshData()">রিফ্রেশ</button></div>`;
   const cats=['সব',...new Set(RESTS.map(r=>r.cat))];
   h+=`<div class="cats">${cats.map(c=>`<div class="cat ${CAT===c?'on':''}" onclick="CAT='${c}';render()">${c}</div>`).join('')}</div><h2>রেস্টুরেন্ট</h2>`;
   h+=RESTS.filter(r=>CAT==='সব'||r.cat===CAT).map(r=>`<div class="card" onclick="openRest('${r.id}')"><div class="flex"><div class="thumb">${r.emoji}</div><div><div class="rname">${r.name} ${r.open?'':'🔒 বন্ধ'}</div><div class="meta">⭐ ${r.rating} • ${r.time} • ডেলিভারি ফি ৳${r.fee}</div>${r.offer?`<span class="badge">${r.offer}</span>`:''}</div></div></div>`).join('');
@@ -217,7 +217,7 @@ async function fetchLive(id){const st=$('livest-'+escId(id));if(!st)return;
    if(rl)rl.innerHTML=`<span class="df-livedot off"></span>${riderName?dfTrkT('লাইভ লোকেশন অপেক্ষা করা হচ্ছে','Waiting for live location'):dfTrkT('খাবার তৈরি হলে রাইডার নিয়োগ হবে','A rider will be assigned once your food is ready')}`}
   const el=$('map-'+escId(id));if(!el)return;
   const okL=await dfEnsureLeaflet();
-  if(!okL||typeof L==='undefined'){el.innerHTML=`<div class="df-mapwait">🗺️ ${dfTrkT('ম্যাপ লোড হয়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন।','Map failed to load — check your internet and try again.')}<br><button type="button" class="gray" onclick="fetchLive('${dfTrkEsc(id)}')">🔄 ${dfTrkT('আবার চেষ্টা','Try again')}</button></div>`;return}
+  if(!okL||typeof L==='undefined'){el.innerHTML=`<div class="df-mapwait">🗺️ ${dfTrkT('ম্যাপ লোড হয়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন।','Map failed to load — check your internet and try again.')}<br><button type="button" class="gray" onclick="fetchLive('${dfTrkEsc(id)}')">${dfTrkT('আবার চেষ্টা','Try again')}</button></div>`;return}
   if(!$('map-'+escId(id)))return;
   const center=loc?[+loc.lat,+loc.lng]:(cust?[cust.lat,cust.lng]:(rest?[rest.lat,rest.lng]:(j.zone?[j.zone.lat,j.zone.lng]:null)));
   if(!center){el.innerHTML=`<div class="df-mapwait">📍 ${dfTrkT('লোকেশন পাওয়া গেলে এখানে লাইভ ম্যাপ দেখা যাবে।','The live map will appear here once a location is available.')}</div>`;return}
@@ -664,7 +664,7 @@ function dfHomeHTML(grocery){
   <button class="gray" onclick="dfLocationSheet()">📍 লোকেশন বদলান</button>
   <button class="gray" onclick="gps()">আমার লোকেশন নিন</button>
   <button class="gray" onclick="testLoc(true)">টেস্ট: জোনের ভেতরে</button>
-  <button class="gray" onclick="refreshData()">🔄 রিফ্রেশ</button></div>`;
+  <button class="gray" onclick="refreshData()">রিফ্রেশ</button></div>`;
  return h}
 function dfSearchRender(inp){const el=document.getElementById('dfsearchres');if(!el)return;const q=DF_SEARCH.trim().toLowerCase();
  if(!q){el.innerHTML='';return}
@@ -1088,7 +1088,7 @@ function closeSheet(){var w=document.getElementById('dfUxSheet');if(w)w.remove()
 window.dfUxClose=closeSheet;
 window.dfUxConfirm=function(msg,cb){var w=sheet('<h2>'+esc(msg)+'</h2><div style="display:flex;gap:10px;margin-top:16px"><button id="dfUxNo" style="flex:1;background:#FFF7F0">'+t('close')+'</button><button id="dfUxYes" style="flex:1;background:#d92d20;color:#fff">'+t('ok')+'</button></div>');w.querySelector('#dfUxNo').onclick=closeSheet;w.querySelector('#dfUxYes').onclick=function(){closeSheet();cb&&cb()}};
 var nativeAlert=window.alert;
-window.alert=function(msg){msg=String(msg);if(/❌|ভুল|error|failed|পাওয়া যায়নি/i.test(msg)){var w=sheet('<h2>⚠️</h2><p style="font-size:16px;line-height:1.6">'+esc(msg.replace(/^❌\s*/,''))+'</p><div style="display:flex;gap:10px;margin-top:16px"><button id="dfUxRetry" style="flex:1;background:#F95D04;color:#fff">🔄 '+t('retry')+'</button><button id="dfUxOk" style="flex:1;background:#FFF7F0">'+t('ok')+'</button></div>');w.querySelector('#dfUxOk').onclick=closeSheet;w.querySelector('#dfUxRetry').onclick=function(){closeSheet();refreshNow()}}else dfUxToast(msg,/✅|হয়েছে|সফল/.test(msg)?'ok':'')};
+window.alert=function(msg){msg=String(msg);if(/❌|ভুল|error|failed|পাওয়া যায়নি/i.test(msg)){var w=sheet('<h2>⚠️</h2><p style="font-size:16px;line-height:1.6">'+esc(msg.replace(/^❌\s*/,''))+'</p><div style="display:flex;gap:10px;margin-top:16px"><button id="dfUxRetry" style="flex:1;background:#F95D04;color:#fff">'+t('retry')+'</button><button id="dfUxOk" style="flex:1;background:#FFF7F0">'+t('ok')+'</button></div>');w.querySelector('#dfUxOk').onclick=closeSheet;w.querySelector('#dfUxRetry').onclick=function(){closeSheet();refreshNow()}}else dfUxToast(msg,/✅|হয়েছে|সফল/.test(msg)?'ok':'')};
 function refreshNow(){try{if(typeof refreshData==='function')return refreshData()}catch(e){}try{if(typeof load==='function')return load()}catch(e){}location.reload()}
 function callFn(names){for(var i=0;i<names.length;i++){try{if(typeof window[names[i]]==='function'){window[names[i]]();return true}}catch(e){}}return false}
 function go(view){closeSheet();if(view==='home'||view==='orders'||view==='cart'){try{if(typeof nav==='function'){nav(view);window.scrollTo(0,0);return}}catch(e){}}window.scrollTo({top:view==='orders'?document.body.scrollHeight:0,behavior:'smooth'})}
@@ -1158,13 +1158,8 @@ window.addEventListener('online',function(){dfUxToast(t('online'),'ok');refreshN
 var pullY=null;
 document.addEventListener('touchstart',function(e){if(window.scrollY<=0&&!e.target.closest('.leaflet-container,#dfUxSheet,#dfUxDrawer'))pullY=e.touches[0].clientY},{passive:true});
 document.addEventListener('touchmove',function(e){if(pullY==null)return;var dy=e.touches[0].clientY-pullY;var p=document.getElementById('dfUxPull');if(p)p.style.display=dy>55?'block':'none'},{passive:true});
-document.addEventListener('touchend',function(e){var p=document.getElementById('dfUxPull');if(p&&p.style.display==='block'){p.style.display='none';dfUxToast('🔄');refreshNow()}pullY=null},{passive:true});
-/* back button: close sheet/drawer/modal first */
-try{history.pushState({dfUx:1},'')}catch(e){}
-window.addEventListener('popstate',function(){
- var open=document.getElementById('dfUxSheet')||document.getElementById('dfUxDrawer')||document.querySelector('#dfnsheet:not([style*="none"]),.df-modal,#dfmodal');
- if(open){closeSheet();try{history.pushState({dfUx:1},'')}catch(e){}}
-});
+document.addEventListener('touchend',function(e){var p=document.getElementById('dfUxPull');if(p&&p.style.display==='block'){p.style.display='none';refreshNow()}pullY=null},{passive:true});
+/* back button handled by DF-BACK v1 at end of page */
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
 /* sound off */
 if(localStorage.getItem('df_sound_off')==='1'){['ding','beep','playMelody','startAlert'].forEach(function(n){try{window[n]=function(){}}catch(e){}})}
@@ -1193,7 +1188,7 @@ function enhance(root){
  });
  (root||document).querySelectorAll('img:not([loading])').forEach(function(im){im.loading='lazy';if(!im.alt)im.alt='DoorFast'});
  (root||document).querySelectorAll('button:not([aria-label])').forEach(function(b){var tx=b.textContent.trim();if(tx.length<=2)b.setAttribute('aria-label',tx||'button')});
- (root||document).querySelectorAll('.notice.err').forEach(function(n){if(n.dataset.dfUx)return;n.dataset.dfUx='1';var b=document.createElement('button');b.className='df-ux-retry';b.textContent='🔄 '+t('retry');b.onclick=refreshNow;n.appendChild(document.createElement('br'));n.appendChild(b)});
+ (root||document).querySelectorAll('.notice.err').forEach(function(n){if(n.dataset.dfUx)return;n.dataset.dfUx='1';var b=document.createElement('button');b.className='df-ux-retry';b.textContent=''+t('retry');b.onclick=refreshNow;n.appendChild(document.createElement('br'));n.appendChild(b)});
  (root||document).querySelectorAll('.card,.meta').forEach(function(n){
   if(n.dataset.dfUxEmpty||n.children.length>3)return;var tx=n.textContent.trim();
   if(/^(কোনো অর্ডার নেই|এখনো অর্ডার নেই|কার্ট খালি|কিছু পাওয়া যায়নি|খাবার পাওয়া যায়নি|কোনো কার্ট নেই|No orders|Cart is empty|Nothing found)/.test(tx)){
@@ -3104,6 +3099,154 @@ var wrapTimer=setInterval(function(){
  wrapped.__dfLocWrapped=1;window.dfToggleOnline=wrapped;
  clearInterval(wrapTimer);
 },600);
+})();
+</script>
+<style id="df-no-refresh-indicator">#dfUxPull{display:none!important}</style><!-- DF-BACK v1: visible back arrow + hardware/gesture back history for every inner page -->
+<style id="df-back-style">
+#dfBackBtn{position:fixed!important;left:12px!important;top:calc(12px + env(safe-area-inset-top))!important;width:42px!important;height:42px!important;min-height:42px!important;border-radius:50%!important;background:#fff!important;color:#14202e!important;border:1px solid rgba(20,32,46,.10)!important;box-shadow:0 4px 16px rgba(20,32,46,.25)!important;display:none;align-items:center;justify-content:center;z-index:950!important;padding:0!important;margin:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
+body.df-back-on header{padding-left:66px!important}
+#dfBackBtn.show{display:flex}
+#dfBackBtn:active{transform:scale(.94)}
+#dfBackBtn svg{width:22px;height:22px}
+</style>
+<script>
+(function(){
+'use strict';
+var title=document.title||'';
+var APP=/Vendor/i.test(title)?'vendor':/Rider/i.test(title)?'rider':(/Admin|এডমিন/i.test(title)||/\/admin\/?$/.test(location.pathname))?'admin':'customer';
+var stack=[],current=null,dummy=false,restoring=false,lastOverlay=false;
+function vis(el){if(!el)return false;try{var st=getComputedStyle(el);if(st.display==='none'||st.visibility==='hidden'||+st.opacity===0)return false;var r=el.getBoundingClientRect();return r.width>0&&r.height>0}catch(e){return false}}
+function byId(id){return document.getElementById(id)}
+function loginVisible(){
+ if(APP==='customer')return vis(byId('dfloginpage'));
+ if(APP==='admin')return vis(byId('login'))&&!vis(byId('panel'));
+ return document.body.classList.contains('dfl-open')||vis(byId('pin'));
+}
+function snapshot(){
+ var s={app:APP,scroll:window.scrollY||0,root:false,k:'',login:loginVisible()};
+ try{
+  if(APP==='customer'){s.view=(typeof VIEW!=='undefined')?VIEW:'home';s.rest=(typeof CUR!=='undefined'&&CUR)?CUR.id:null;
+   s.food=(s.view==='food'&&window.DF_FOOD)?{restId:DF_FOOD.restId,itemId:DF_FOOD.itemId}:null;
+   s.root=(s.view==='home');s.k='c|'+s.view+'|'+(s.rest||'')+'|'+(s.food?s.food.itemId:'');}
+  else if(APP==='vendor'){var S=window.DFV||{};s.tab=S.tab||'home';s.otab=S.otab;s.mtab=S.mtab;s.stab=S.stab;
+   s.root=(s.tab==='home');s.k='v|'+s.tab+'|'+(s.otab||'')+'|'+(s.mtab||'')+'|'+(s.stab||'');}
+  else if(APP==='rider'){var nb=document.querySelector('#dfrBottomNav button.on');
+   s.tab=nb?nb.getAttribute('data-tab'):'home';
+   var tt=byId('dfrTitle');s.title=tt?tt.textContent.trim():'';
+   s.root=(s.tab==='home'&&/DoorFast/.test(s.title));
+   s.k='r|'+s.tab+'|'+(s.root?'':s.title);}
+  else{var sec=document.querySelector('.dfcat-sec.on');
+   s.cat=sec?sec.id.replace('dfcat-sec-',''):'dashboard';
+   s.root=(s.cat==='dashboard');s.k='a|'+s.cat;}
+ }catch(e){s.k=APP+'|home';s.root=true}
+ return s;
+}
+function rootSnap(){var s=snapshot();s.root=true;s.scroll=0;
+ if(APP==='customer'){s.view='home';s.food=null;s.k='c|home||'}
+ else if(APP==='vendor'){s.tab='home';s.k='v|home|||'}
+ else if(APP==='rider'){s.tab='home';s.title='';s.k='r|home|'}
+ else{s.cat='dashboard';s.k='a|dashboard'}
+ return s;}
+function restore(s){
+ restoring=true;
+ try{
+  if(APP==='customer'){
+   if(s.rest&&typeof RESTS!=='undefined'){var r=RESTS.find(function(x){return x.id===s.rest});if(r)CUR=r}
+   if(s.food)window.DF_FOOD={restId:s.food.restId,itemId:s.food.itemId,qty:1,extras:{},spice:'medium',note:''};
+   VIEW=s.view||'home';if(typeof render==='function')render();
+  }else if(APP==='vendor'){
+   if(window.DFV){DFV.otab=s.otab;DFV.mtab=s.mtab;DFV.stab=s.stab}
+   if(typeof DFVGo==='function')DFVGo(s.tab||'home');
+  }else if(APP==='rider'){
+   var nb2=document.querySelector('#dfrBottomNav button[data-tab="'+(s.tab||'home')+'"]');
+   if(nb2)nb2.click();
+  }else{
+   if(window.dfAdminOpenCat)dfAdminOpenCat(s.cat||'dashboard',false);
+   else{var cb=document.querySelector('[data-cat="'+(s.cat||'dashboard')+'"]');if(cb)cb.click()}
+  }
+ }catch(e){}
+ current=snapshot();current.scroll=s.scroll||0;
+ setTimeout(function(){window.scrollTo(0,s.scroll||0);restoring=false;updateBtn()},60);
+}
+function overlayEl(){
+ var list=[['dfpicker'],['dfchat'],['dfUxSheet'],['dfUxDrawer'],['dfdrawer'],['dfmodal'],['dfnpanel'],['dfLocSheet']];
+ for(var i=0;i<list.length;i++){var el=byId(list[i][0]);if(vis(el))return el}
+ var panels=document.querySelectorAll('.dfpanel,.df-ux-sheet');
+ for(var j=panels.length-1;j>=0;j--)if(vis(panels[j]))return panels[j];
+ return null;
+}
+function closeOverlay(el){
+ if(!el)return;
+ try{
+  if(el.id==='dfpicker'&&typeof dfClosePicker==='function'){dfClosePicker();return}
+  if(el.id==='dfchat'){var x=byId('dfchatx');if(x){x.click();return}}
+  if(el.id==='dfnpanel'&&typeof dfNotifClose==='function'){dfNotifClose();return}
+  if(el.id==='dfmodal'&&typeof dfClose==='function'){dfClose();return}
+  if((el.id==='dfUxSheet'||el.id==='dfUxDrawer')&&typeof closeSheet==='function'){closeSheet();return}
+  if(el.id==='dfLocSheet'){var c=byId('dfLocClose');if(c){c.click();return}el.style.display='none';return}
+ }catch(e){}
+ el.remove();
+}
+function ensureDummy(){
+ if(dummy||loginVisible())return;
+ try{history.pushState({dfBack:1},'',location.href);dummy=true}catch(e){}
+}
+var btn=document.createElement('button');
+btn.id='dfBackBtn';btn.type='button';
+btn.setAttribute('aria-label',(localStorage.getItem('df_lang')==='bn')?'পেছনে যান':'Go back');
+btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="#14202e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+btn.addEventListener('click',function(){
+ if(overlayEl()){doBack();return}
+ if(dummy){history.back()}else{doBack()}
+});
+function updateBtn(){
+ if(!document.body.contains(btn))document.body.appendChild(btn);
+ var show=!loginVisible()&&!overlayEl()&&current&&(!current.root||stack.length>0);
+ btn.classList.toggle('show',!!show);
+ document.body.classList.toggle('df-back-on',!!show);
+}
+function doBack(){
+ var ov=overlayEl();
+ if(ov){closeOverlay(ov);lastOverlay=!!overlayEl();
+   if(stack.length||(current&&!current.root)||lastOverlay)ensureDummy();updateBtn();return}
+ if(stack.length){var prev=stack.pop();restore(prev);
+   if(stack.length||(current&&!current.root))ensureDummy();return}
+ if(current&&!current.root&&!loginVisible()){restore(rootSnap());return}
+ updateBtn();
+}
+window.dfBack=doBack;
+window.addEventListener('popstate',function(){
+ if(!dummy){dummy=true;return} /* forward into our entry: stay */
+ dummy=false;
+ if(loginVisible()){stack=[];current=snapshot();updateBtn();return}
+ doBack();
+});
+function tick(){
+ var ov=!!overlayEl();
+ if(ov&&!lastOverlay)ensureDummy();
+ lastOverlay=ov;
+ var s=snapshot();
+ if(!current){current=s}
+ else if(s.k!==current.k){
+  if(restoring){current=s}
+  else{
+   var prev=current;prev.scroll=(prev.scroll!=null?prev.scroll:window.scrollY||0);
+   if(!prev.login&&!s.login&&!s.root||(!prev.login&&!s.login&&stack.length)){
+     if(!stack.length||stack[stack.length-1].k!==prev.k){stack.push(prev);if(stack.length>50)stack.shift()}
+   }
+   if(s.login)stack=[];
+   current=s;
+   if(!s.root||stack.length)ensureDummy();
+  }
+ }else{
+  current.scroll=window.scrollY||0;current.login=s.login;
+ }
+ if(ov)ensureDummy();
+ updateBtn();
+}
+function start(){current=snapshot();tick();setInterval(tick,200);
+ document.addEventListener('click',function(){setTimeout(tick,60);setTimeout(tick,300)},true);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
 </body></html>
