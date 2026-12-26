@@ -98,40 +98,79 @@ catch(e){last=e;if(e.status&&e.status<500)throw e;if(a<2)await new Promise(r=>se
 async function loginAcct(){try{const j=await api('/api/auth/login','POST',{role:'admin',username:$('auser').value||'admin',password:$('apass').value});token=j.token;localStorage.setItem('df_admin_token',token);load()}catch(e){$('msg').textContent='❌ '+e.message}}
 function logout(){token='';localStorage.removeItem('df_admin_token');location.reload()}
 async function changePw(){const o=prompt('পুরনো পাসওয়ার্ড');if(!o)return;const n=prompt('নতুন পাসওয়ার্ড');if(!n)return;try{const j=await api('/api/auth/change-password','POST',{oldPassword:o,newPassword:n});token=j.token;localStorage.setItem('df_admin_token',token);alert(j.message)}catch(e){alert('❌ '+e.message)}}
-async function load(){try{const _vals={};document.querySelectorAll('#panel input,#panel select,#panel textarea').forEach(e=>{if(e.id)_vals[e.id]=e.value});
+function dfStableSig(v){return JSON.stringify(v,function(k,val){
+ if(k==='riderLocation')return val?[1,Math.round(val.lat*500)/500,Math.round(val.lng*500)/500]:0;
+ if(k==='riderLocations'&&Array.isArray(val))return val.map(x=>[x.riderId,x.fresh?1:0,Math.round(x.lat*500)/500,Math.round(x.lng*500)/500]);
+ if(k==='updatedAt'||k==='lastSeen')return undefined;
+ return val})}
+function dfMorphKey(n){
+ if(n.nodeType!==1)return 'T'+n.nodeValue;
+ var c=n.cloneNode(true);
+ c.querySelectorAll('.df-locate-btn,.df-target-btn').forEach(function(b){b.remove()});
+ [c].concat([].slice.call(c.querySelectorAll('*'))).forEach(function(e){e.classList.remove('dfv4-hide','dfl-anim')});
+ return 'E'+c.outerHTML;
+}
+function dfMorph(el,html){
+ if(!el||el._dfHtml===html)return false;
+ var ae=document.activeElement;
+ if(ae&&el.contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)){el._dfDeferred=true;return false}
+ el._dfDeferred=false;el._dfHtml=html;
+ var tpl=document.createElement('template');tpl.innerHTML=html;
+ var fresh=[].slice.call(tpl.content.childNodes),pool={},keep=[];
+ [].slice.call(el.childNodes).forEach(function(n){var k=dfMorphKey(n);(pool[k]=pool[k]||[]).push(n)});
+ fresh.forEach(function(n,i){
+  var k=dfMorphKey(n),reuse=pool[k]&&pool[k].shift(),node=reuse||n;
+  keep.push(node);
+  if(el.childNodes[i]!==node)el.insertBefore(node,el.childNodes[i]||null);
+ });
+ [].slice.call(el.childNodes).forEach(function(n){if(keep.indexOf(n)<0)n.remove()});
+ return true;
+}
+async function load(){if(window._dfLoadBusy)return window._dfLoadBusy;
+ window._dfLoadBusy=(async()=>{try{const _vals={};document.querySelectorAll('#panel input,#panel select,#panel textarea').forEach(e=>{if(e.id)_vals[e.id]=e.value});
  const _sy=window.scrollY,_fid=document.activeElement&&document.activeElement.id;
- DATA=await api('/api/admin/overview');$('login').style.display='none';$('panel').style.display='block';
+ DATA=await api('/api/admin/overview');
+ if($('login').style.display!=='none')$('login').style.display='none';
+ if($('panel').style.display!=='block')$('panel').style.display='block';
  if(window.dfMarkUpdated)dfMarkUpdated();
- const _sig=JSON.stringify(DATA);
- if(_sig!==window._ASIG){window._ASIG=_sig;render();
-  Object.keys(_vals).forEach(id=>{const e=document.getElementById(id);if(e&&_vals[id]!==''&&!/^(zn|zla|zln|zr|rd)-/.test(id))e.value=_vals[id]});
-  window.scrollTo(0,_sy);
-  if(_fid&&document.getElementById(_fid)){const fe=document.getElementById(_fid);fe.focus();try{fe.setSelectionRange(fe.value.length,fe.value.length)}catch(e){}}}}catch(e){if(e.status===401){token='';localStorage.removeItem('df_admin_token')}$('login').style.display='block';$('panel').style.display='none';$('msg').textContent='❌ '+e.message}}
-function render(){const s=DATA.stats;
+ const _sig=dfStableSig(DATA);
+ if(_sig!==window._ASIG){const _deferred=render();
+  if(!_deferred)window._ASIG=_sig;
+  Object.keys(_vals).forEach(id=>{const e=document.getElementById(id);if(e&&_vals[id]!==''&&e.value!==_vals[id]&&!/^(zn|zla|zln|zr|rd)-/.test(id))e.value=_vals[id]});
+  if(Math.abs(window.scrollY-_sy)>1)window.scrollTo(0,_sy);
+  if(_fid&&document.activeElement.id!==_fid&&document.getElementById(_fid)){const fe=document.getElementById(_fid);fe.focus();try{fe.setSelectionRange(fe.value.length,fe.value.length)}catch(e){}}}}catch(e){if(e.status===401){token='';localStorage.removeItem('df_admin_token')}$('login').style.display='block';$('panel').style.display='none';$('msg').textContent='❌ '+e.message}})();
+ try{return await window._dfLoadBusy}finally{window._dfLoadBusy=null}}
+function render(){const s=DATA.stats;let _def=false;
  const os=document.getElementById('otpstatus');if(os){const o=DATA.otp||{};
-  os.innerHTML=(o.emailTestMode?'<div class="notice" style="background:#fff8e1;border:1.5px dashed #e6a817;border-radius:14px;padding:12px;line-height:1.7">🧪 <b>টেস্ট মোড চালু</b> — ইমেইল সার্ভিস যোগ করা হয়নি, তাই OTP কোড অ্যাপেই দেখানো হচ্ছে।<br>আসল Gmail OTP চালু করতে (ফ্রি): Resend-এ ফ্রি অ্যাকাউন্ট খুলে Vercel-এ <b>RESEND_API_KEY</b> env যোগ করুন, অথবা Gmail SMTP: <b>SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_USER, SMTP_PASS</b> (Gmail App Password) যোগ করে redeploy করুন। তখন কোড শুধু Gmail-এ যাবে, অ্যাপে দেখাবে না।</div>'
+  const _osHtml=(o.emailTestMode?'<div class="notice" style="background:#fff8e1;border:1.5px dashed #e6a817;border-radius:14px;padding:12px;line-height:1.7">🧪 <b>টেস্ট মোড চালু</b> — ইমেইল সার্ভিস যোগ করা হয়নি, তাই OTP কোড অ্যাপেই দেখানো হচ্ছে।<br>আসল Gmail OTP চালু করতে (ফ্রি): Resend-এ ফ্রি অ্যাকাউন্ট খুলে Vercel-এ <b>RESEND_API_KEY</b> env যোগ করুন, অথবা Gmail SMTP: <b>SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_USER, SMTP_PASS</b> (Gmail App Password) যোগ করে redeploy করুন। তখন কোড শুধু Gmail-এ যাবে, অ্যাপে দেখাবে না।</div>'
   :'<div class="notice ok">✅ <b>Gmail OTP চালু আছে</b> — OTP কোড Gmail-এ পাঠানো হচ্ছে, অ্যাপে কোড দেখানো হয় না।</div>')
   +'<div class="notice '+(o.pushConfigured?'ok':'')+'" style="margin-top:10px">'+(o.pushConfigured?'✅ <b>পুশ নোটিফিকেশন চালু</b> — অ্যাপ বন্ধ থাকলেও নোটিফিকেশন যাবে।':'⚠️ <b>পুশ নোটিফিকেশন এখনো চালু হয়নি</b> — Vercel-এ <b>FIREBASE_SERVICE_ACCOUNT_JSON</b> env যোগ করে redeploy করলেই অ্যাপ বন্ধ থাকলেও নোটিফিকেশন যাবে।')+'</div>'
   +'<div style="margin-top:10px;line-height:1.7"><b>Vendor / রাইডারের Gmail বসান</b> (OTP ওই Gmail-এ যাবে):<br><select id="emkind"><option value="vendor">Vendor</option><option value="rider">রাইডার</option></select> <select id="emid"></select> <input id="emaddr" type="email" placeholder="name@gmail.com"> <button onclick="setEmail()">Gmail সেভ করুন</button><div id="emmsg"></div></div>';
+  dfMorph(os,_osHtml);if(os._dfDeferred)_def=true;
   const emid=document.getElementById('emid'),emkind=document.getElementById('emkind');
   const fillEm=()=>{const list=emkind.value==='rider'?(DATA.riders||[]):(DATA.restaurants||[]);
-   emid.innerHTML=list.map(x=>`<option value="${x.id}">${x.name}${x.email?' ('+x.email+')':''}</option>`).join('')};
+   const cur=emid.value;
+   const oh=list.map(x=>`<option value="${x.id}">${x.name}${x.email?' ('+x.email+')':''}</option>`).join('');
+   if(emid._dfHtml!==oh){emid._dfHtml=oh;emid.innerHTML=oh;if(cur)emid.value=cur}};
   if(emid&&emkind){emkind.onchange=fillEm;fillEm()}}
- const cu=document.getElementById('customers');if(cu)cu.innerHTML='<h3>👤 কাস্টমার অ্যাকাউন্ট ('+((DATA.customers||[]).length)+')</h3>'+((DATA.customers||[]).map(c=>`<div class="row"><b>${c.name}</b> <span class="badge">${c.email||c.phone||''}</span><br><small>${c.address||''}</small></div>`).join('')||'<small>এখনো কাস্টমার অ্যাকাউন্ট নেই</small>');
- $('stats').innerHTML=[['আজকের অর্ডার',s.todayOrders],['চলমান অর্ডার',s.pending],['মোট অর্ডার',s.totalOrders],['মোট বিক্রি','৳'+s.sales]].map(x=>`<div class="stat"><b>${x[1]}</b>${x[0]}</div>`).join('');
- $('zones').innerHTML=DATA.zones.map(z=>`<div class="row"><b>${z.name}</b> <span class="badge">${z.active?'সক্রিয় ✅':'বন্ধ'}</span><br><small>Center: ${z.lat}, ${z.lng} • Radius: ${z.radiusKm} km</small><br>
+ const cu=document.getElementById('customers');if(cu){dfMorph(cu,'<h3>👤 কাস্টমার অ্যাকাউন্ট ('+((DATA.customers||[]).length)+')</h3>'+((DATA.customers||[]).map(c=>`<div class="row"><b>${c.name}</b> <span class="badge">${c.email||c.phone||''}</span><br><small>${c.address||''}</small></div>`).join('')||'<small>এখনো কাস্টমার অ্যাকাউন্ট নেই</small>'));if(cu._dfDeferred)_def=true}
+ dfMorph($('stats'),[['আজকের অর্ডার',s.todayOrders],['চলমান অর্ডার',s.pending],['মোট অর্ডার',s.totalOrders],['মোট বিক্রি','৳'+s.sales]].map(x=>`<div class="stat"><b>${x[1]}</b>${x[0]}</div>`).join(''));
+ dfMorph($('zones'),DATA.zones.map(z=>`<div class="row"><b>${z.name}</b> <span class="badge">${z.active?'সক্রিয় ✅':'বন্ধ'}</span><br><small>Center: ${z.lat}, ${z.lng} • Radius: ${z.radiusKm} km</small><br>
  <input id="zn-${z.id}" value="${z.name}" size="24"><input id="zla-${z.id}" value="${z.lat}" size="12"><input id="zln-${z.id}" value="${z.lng}" size="12"><input id="zr-${z.id}" value="${z.radiusKm}" size="8">
  <button class="gray" onclick="editZone('${z.id}')">সেভ</button>
  <button class="gray" onclick="toggleZone('${z.id}',${!z.active})">${z.active?'বন্ধ করুন':'চালু করুন'}</button>
- <button class="gray" onclick="delZone('${z.id}')">🗑️ মুছুন</button></div>`).join('')||'কোনো জোন নেই';
- $('orders').innerHTML=DATA.orders.map(o=>`<div class="row"><b>#${o.id}</b> <span class="badge">${o.statusBn}</span> ৳${o.total}<br>
+ <button class="gray" onclick="delZone('${z.id}')">🗑️ মুছুন</button></div>`).join('')||'কোনো জোন নেই');
+ if($('zones')._dfDeferred)_def=true;
+ dfMorph($('orders'),DATA.orders.map(o=>`<div class="row"><b>#${o.id}</b> <span class="badge">${o.statusBn}</span> ৳${o.total}<br>
  <small>${o.restaurantName} • ${o.customer.name} • ${o.customer.phone}<br>${o.customer.address} • জোন: ${o.zoneName||'-'}<br>${window.dfv4ItemRows?dfv4ItemRows(o.items):o.items.map(i=>i.name+' ×'+i.qty+' (৳'+(i.price||0)*i.qty+')').join(', ')}${o.paymentMethod==='online'?'✅ <b>Paid</b> (অনলাইন পেমেন্ট)':'💵 <b>Cash Collect ৳'+o.total+'</b> (ক্যাশ অন ডেলিভারি)'}<br>রাইডার: ${o.riderName||'নিয়োগ হয়নি'}${o.riderLocation?` • <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${o.riderLocation.lat},${o.riderLocation.lng}">📍 রাইডারের লাইভ লোকেশন</a>`:''}${o.customerLocation?` • <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${o.customerLocation.lat},${o.customerLocation.lng}">🏠 কাস্টমারের লাইভ লোকেশন</a>`:''} • ${new Date(o.createdAt).toLocaleString()}</small><br>
  <select id="rd-${o.id}">${DATA.riders.map(r=>`<option value="${r.id}">${r.name}</option>`).join('')}</select>
  <button class="green" onclick="assign('${o.id}')">রাইডার নিয়োগ</button>
- <button class="gray" onclick="setStatus('${o.id}','cancelled')">বাতিল</button></div>`).join('')||'এখনো অর্ডার নেই';
- $('rests').innerHTML=DATA.restaurants.map(r=>`<div class="row">${r.image?`<img src="${r.image}" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:12px;vertical-align:middle" onerror="this.remove()">`:r.emoji} <b>${r.name}</b> <span class="badge">${r.open?'খোলা':'বন্ধ'}</span> <small>ডেলিভারি ফি ৳${r.fee} • মেনু ${r.menu.length}টি</small> <button class="gray" onclick="dfRestImage('${r.id}')">📷 ছবি বসান</button></div>`).join('');
- $('riders').innerHTML=DATA.riders.map(r=>{const l=(DATA.riderLocations||[]).find(x=>x.riderId===r.id);
-  return `<div class="row">🛵 <b>${r.name}</b> <small>${r.phone||''}</small><br>${l?`<small>📍 লাইভ লোকেশন: <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${l.lat},${l.lng}">Google Maps-এ দেখুন</a> • ${l.fresh?'এখন চালু আছে 🟢':'পুরনো লোকেশন'} • শেষ আপডেট ${new Date(l.updatedAt).toLocaleTimeString()}</small>`:'<small>📍 লোকেশন এখনো পাওয়া যায়নি</small>'}</div>`}).join('');
+ <button class="gray" onclick="setStatus('${o.id}','cancelled')">বাতিল</button></div>`).join('')||'এখনো অর্ডার নেই');
+ if($('orders')._dfDeferred)_def=true;
+ dfMorph($('rests'),DATA.restaurants.map(r=>`<div class="row">${r.image?`<img src="${r.image}" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:12px;vertical-align:middle" onerror="this.remove()">`:r.emoji} <b>${r.name}</b> <span class="badge">${r.open?'খোলা':'বন্ধ'}</span> <small>ডেলিভারি ফি ৳${r.fee} • মেনু ${r.menu.length}টি</small> <button class="gray" onclick="dfRestImage('${r.id}')">📷 ছবি বসান</button></div>`).join(''));
+ dfMorph($('riders'),DATA.riders.map(r=>{const l=(DATA.riderLocations||[]).find(x=>x.riderId===r.id);
+  return `<div class="row">🛵 <b>${r.name}</b> <small>${r.phone||''}</small><br>${l?`<small>📍 লাইভ লোকেশন: <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${l.lat},${l.lng}">Google Maps-এ দেখুন</a> • ${l.fresh?'এখন চালু আছে 🟢':'পুরনো লোকেশন'} • শেষ আপডেট ${new Date(l.updatedAt).toLocaleTimeString()}</small>`:'<small>📍 লোকেশন এখনো পাওয়া যায়নি</small>'}</div>`}).join(''));
+ return _def;
 }
 async function addZone(){try{await api('/api/admin/zones','POST',{name:$('zname').value,lat:$('zlat').value,lng:$('zlng').value,radiusKm:$('zrad').value});alert('জোন যোগ হয়েছে ✅');load()}catch(e){alert(e.message)}}
 async function editZone(id){try{await api('/api/admin/zones/'+id,'PUT',{name:$('zn-'+id).value,lat:$('zla-'+id).value,lng:$('zln-'+id).value,radiusKm:$('zr-'+id).value});load()}catch(e){alert(e.message)}}
@@ -224,10 +263,17 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)poll
 async function dfBannerAdmin(){try{const t=localStorage.getItem('df_admin_token')||localStorage.getItem('df_token')||'';
  const j=await fetch('/api/admin/overview',{headers:{'x-token':t}}).then(r=>r.json());
  if(!j.banners)return;let el=document.getElementById('dfbadmin');if(!el){el=document.createElement('div');el.id='dfbadmin';el.className='card';document.body.appendChild(el)}
+ const _bsig=JSON.stringify([j.banners,j.vouchers]);
+ if(el._dfSig===_bsig)return;
+ const _ae=document.activeElement;
+ if(_ae&&el.contains(_ae)&&/INPUT|SELECT|TEXTAREA/.test(_ae.tagName))return; /* don't wipe typed banner/voucher */
+ el._dfSig=_bsig;
+ const _bv={};el.querySelectorAll('input').forEach(i=>{if(i.id)_bv[i.id]=i.value});
  el.innerHTML='<h2>🎉 অফার ব্যানার ও ভাউচার</h2>'+j.banners.map(b=>'<div class="row">'+b.emoji+' <b>'+b.title+'</b> '+(b.active?'✅':'⏸️')+' <button class="gray" onclick="dfBAct(\'toggle\',\''+b.id+'\','+(!b.active)+')">চালু/বন্ধ</button> <button class="gray" onclick="dfBAct(\'delete\',\''+b.id+'\')">মুছুন</button></div>').join('')
  +'<input id="dfbtitle" placeholder="নতুন ব্যানারের লেখা"><input id="dfbsub" placeholder="ছোট লেখা (কোড ইত্যাদি)"><button onclick="dfBAdd()">ব্যানার যোগ করুন</button>'
  +'<h3>ভাউচার</h3>'+j.vouchers.map(v=>'<div class="row"><b>'+v.code+'</b> '+(v.desc||'')+' '+(v.active?'✅':'⏸️')+' <button class="gray" onclick="dfVAct(\'toggle\',\''+v.code+'\','+(!v.active)+')">চালু/বন্ধ</button> <button class="gray" onclick="dfVAct(\'delete\',\''+v.code+'\')">মুছুন</button></div>').join('')
  +'<input id="dfvcode2" placeholder="নতুন কোড"><input id="dfvval" type="number" placeholder="ছাড় %"><input id="dfvmax" type="number" placeholder="সর্বোচ্চ ছাড় ৳"><input id="dfvmin" type="number" placeholder="কমপক্ষে অর্ডার ৳"><button onclick="dfVAdd()">ভাউচার যোগ করুন</button>';
+ Object.keys(_bv).forEach(id=>{const i=document.getElementById(id);if(i&&_bv[id])i.value=_bv[id]});
 }catch(e){}}
 async function dfAdminPost(path,b){const t=localStorage.getItem('df_admin_token')||localStorage.getItem('df_token')||'';
  await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','x-token':t},body:JSON.stringify(b)});dfBannerAdmin()}
@@ -262,7 +308,7 @@ header .tag,header>div:last-child{max-width:calc(100vw - 120px)}
   var nodes=[];while(w.nextNode())nodes.push(w.currentNode);
   nodes.forEach(function(n){var v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v});
   if(root.querySelectorAll)root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(function(e){
-   ['placeholder','title','aria-label'].forEach(function(a){if(e.getAttribute(a))e.setAttribute(a,tr(e.getAttribute(a)))})});
+   ['placeholder','title','aria-label'].forEach(function(a){var v=e.getAttribute(a);if(v){var nv=tr(v);if(nv!==v)e.setAttribute(a,nv)}})});
  }
  function addBtn(){var h=document.querySelector('header');if(!h||document.getElementById('dflang'))return;
   if(getComputedStyle(h).position==='static')h.style.position='relative';
@@ -354,16 +400,18 @@ function build(){
 function rests(){try{return (typeof DATA!=='undefined'&&DATA&&DATA.restaurants)||[]}catch(e){return[]}}
 function renderList(){
  build();var box=el('dfmgrlist');if(!box)return;
- box.innerHTML=rests().map(function(r){
+ var _lh=rests().map(function(r){
   return '<div class="row">'+(r.image?'<img src="'+esc(r.image)+'" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:12px;vertical-align:middle" onerror="this.remove()">':esc(r.emoji||'🍽️'))
   +' <b>'+esc(r.name)+'</b> <span class="badge">'+(r.open?'খোলা':'বন্ধ')+'</span><br><small>'+esc(r.cat||'')+' • ⭐'+r.rating+' • ফি ৳'+r.fee+' • কমপক্ষে ৳'+(r.minOrder||50)+(r.hours?' • 🕐 '+esc(r.hours):'')+(r.lat!=null?' • 📍 '+r.lat+','+r.lng:'')+' • মেনু '+(r.menu||[]).length+'টি</small><br>'
   +'<button class="gray" data-edit="'+r.id+'">✏️ এডিট</button> <button class="gray" data-del="'+r.id+'">🗑️ মুছুন</button> <button class="gray" data-food="'+r.id+'">🍽️ খাবার</button></div>'}).join('')||'<small>রেস্টুরেন্ট নেই</small>';
+ if(box._dfHtml!==_lh){box._dfHtml=_lh;box.innerHTML=_lh}
  box.querySelectorAll('[data-edit]').forEach(function(b){b.onclick=function(){editRest(b.dataset.edit)}});
  box.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){delRest(b.dataset.del)}});
  box.querySelectorAll('[data-food]').forEach(function(b){b.onclick=function(){el('dffrest').value=b.dataset.food;renderFoods();el('dfftitle').scrollIntoView({behavior:'smooth'})}});
  var sel=el('dffrest'),cur=sel.value;
- sel.innerHTML=rests().map(function(r){return '<option value="'+r.id+'">'+esc(r.name)+'</option>'}).join('');
- if(cur&&rests().some(function(r){return r.id===cur}))sel.value=cur;
+ var _oh=rests().map(function(r){return '<option value="'+r.id+'">'+esc(r.name)+'</option>'}).join('');
+ if(sel._dfHtml!==_oh){sel._dfHtml=_oh;sel.innerHTML=_oh}
+ if(cur&&rests().some(function(r){return r.id===cur})&&sel.value!==cur)sel.value=cur;
  renderFoods();
 }
 function editRest(id){var r=rests().find(function(x){return x.id===id});if(!r)return;curId=id;imgData='';
@@ -392,13 +440,14 @@ async function delRest(id){if(!confirm('এই রেস্টুরেন্ট
  try{await api('/api/admin/restaurant-delete','POST',{id:id});alert('মুছে ফেলা হয়েছে');window._ASIG='';load()}catch(e){alert('❌ '+e.message)}}
 function renderFoods(){var sel=el('dffrest'),box=el('dfflist');if(!sel||!box)return;
  var r=rests().find(function(x){return x.id===sel.value});
- if(!r){box.innerHTML='<small>রেস্টুরেন্ট বেছে নিন</small>';return}
- box.innerHTML=(r.menu||[]).map(function(m){
+ if(!r){if(box._dfHtml!=='none'){box._dfHtml='none';box.innerHTML='<small>রেস্টুরেন্ট বেছে নিন</small>'}return}
+ var _fh=(r.menu||[]).map(function(m){
   var _src=m.image||(window.dfv4Photo?String(dfv4Photo(m)||'').replace('w=800','w=200'):'');
   return '<div class="row">'+(_src?'<img src="'+esc(_src)+'" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:12px;vertical-align:middle" onerror="this.remove()">':esc(m.emoji||'🍽️'))
   +' <b>'+esc(m.name)+'</b> ৳'+m.price+(m.discount?' <span class="badge">'+m.discount+'% ছাড়</span>':'')
   +'<br><small>'+esc(m.cat||'')+' • '+(m.available?'✅ চালু':'🔒 বন্ধ')+' '+esc(m.desc||'')+'</small><br>'
   +'<button class="gray" data-fedit="'+m.id+'">✏️ এডিট</button> <button class="gray" data-fdel="'+m.id+'">🗑️ মুছুন</button> <button class="gray" data-ftog="'+m.id+'">'+(m.available?'বন্ধ করুন':'চালু করুন')+'</button></div>'}).join('')||'<small>খাবার নেই, নিচে যোগ করুন</small>';
+ if(box._dfHtml!==_fh){box._dfHtml=_fh;box.innerHTML=_fh}
  box.querySelectorAll('[data-fedit]').forEach(function(b){b.onclick=function(){editFood(r,b.dataset.fedit)}});
  box.querySelectorAll('[data-fdel]').forEach(function(b){b.onclick=function(){foodAct({action:'delete',itemId:b.dataset.fdel})}});
  box.querySelectorAll('[data-ftog]').forEach(function(b){b.onclick=function(){var m=r.menu.find(function(x){return x.id===b.dataset.ftog});foodAct({action:'toggle',itemId:b.dataset.ftog,available:!m.available})}})}
@@ -418,7 +467,7 @@ function saveFood(){foodAct({action:foodId?'edit':'add',itemId:foodId||undefined
  emoji:el('dffemoji').value,desc:el('dffdesc').value,image:foodImgData||el('dffimage').value,
  popular:el('dffpop').checked,available:el('dffavail').checked});clearFood()}
 setInterval(function(){if(typeof DATA!=='undefined'&&DATA&&el('panel')&&el('panel').style.display!=='none'){
- var sig=JSON.stringify(rests().map(function(r){return[r.id,r.name,r.open,(r.menu||[]).length]}));
+ var sig=JSON.stringify(rests().map(function(r){return[r.id,r.name,r.open,r.fee,r.rating,r.cat,r.lat,r.lng,(r.menu||[]).map(function(m){return[m.id,m.name,m.price,m.available,m.cat]})]}));
  if(sig!==window._DFMGRSIG){window._DFMGRSIG=sig;renderList()}}},2000);
 })();
 </script>
@@ -598,7 +647,8 @@ function enhance(root){
    inp.setAttribute('type','search');inp.setAttribute('enterkeyhint','search');
    var dl=document.getElementById('dfUxSugg');if(!dl){dl=document.createElement('datalist');dl.id='dfUxSugg';document.body.appendChild(dl)}
    var recent=[];try{recent=JSON.parse(localStorage.getItem('df_recent_search')||'[]')}catch(e){}
-   dl.innerHTML=recent.concat(SUGG).filter(function(v,i,a){return a.indexOf(v)===i}).map(function(s){return '<option value="'+esc(s)+'">'}).join('');
+   var dlh=recent.concat(SUGG).filter(function(v,i,a){return a.indexOf(v)===i}).map(function(s){return '<option value="'+esc(s)+'">'}).join('');
+    if(dl._dfh!==dlh){dl._dfh=dlh;dl.innerHTML=dlh}
    inp.setAttribute('list','dfUxSugg');
    inp.addEventListener('change',function(){var v=inp.value.trim();if(!v)return;try{var r=JSON.parse(localStorage.getItem('df_recent_search')||'[]').filter(function(x){return x!==v});r.unshift(v);localStorage.setItem('df_recent_search',JSON.stringify(r.slice(0,8)))}catch(e){}});
   }
@@ -636,8 +686,9 @@ var dashAt=0;
 function money(n){return '৳'+Math.round(Number(n)||0)}
 function greeting(){var h=new Date().getHours();return h<12?t('greetM'):h<17?t('greetA'):t('greetE')}
 function dash(){
- var isV=!!localStorage.getItem('df_vendor_token'),isR=!!localStorage.getItem('df_rider_token');
- if(!isV&&!isR)return;
+  var isV=!!localStorage.getItem('df_vendor_token'),isR=!!localStorage.getItem('df_rider_token');
+  if(!isV&&!isR)return;
+  if(document.body.classList.contains('dfv-on')){var od=document.getElementById('dfUxDash');if(od)od.remove();return} /* vendor demo owns home: no ghost dash card */
  var app=document.getElementById('app');if(!app||document.getElementById('pin'))return;
  if(!document.getElementById('dfUxBottomNav')){
   var nav=document.createElement('div');nav.id='dfUxBottomNav';
@@ -653,7 +704,7 @@ function dash(){
  var token=localStorage.getItem(isV?'df_vendor_token':'df_rider_token');
  var baseUrl='';try{if(typeof base==='function')baseUrl=base()}catch(e){}
  fetch(baseUrl+(isV?'/api/vendor/orders':'/api/rider/orders'),{headers:{Authorization:'Bearer '+token}}).then(function(r){return r.json()}).then(function(j){
-  var old=document.getElementById('dfUxDash');if(old)old.remove();
+  var old=document.getElementById('dfUxDash');
   var app2=document.getElementById('app');if(!app2||document.getElementById('pin'))return;
   var today=new Date().toDateString(),cards='',recent=[],status='',name='';
   if(isV){var orders=j.orders||[];name=(j.restaurant&&j.restaurant.name)||'Vendor';status=j.restaurant&&j.restaurant.open?t('open'):t('closed');
@@ -667,11 +718,14 @@ function dash(){
    recent=mine.slice(0,3);
   }
   var d=document.createElement('div');d.id='dfUxDash';d.className='df-ux-dash';
-  d.innerHTML='<div style="opacity:.9">'+greeting()+' 👋</div><h2>'+esc(name)+'</h2><div>'+t('status')+': <b>'+esc(status)+'</b></div><div class="df-ux-cards">'+cards+'</div>'
+   var dashHtml='<div style="opacity:.9">'+greeting()+' 👋</div><h2>'+esc(name)+'</h2><div>'+t('status')+': <b>'+esc(status)+'</b></div><div class="df-ux-cards">'+cards+'</div>'
   +(isR?'<div id="dfUxZoneMap" aria-label="Jeddah zone map"></div><button id="dfUxBigStatus" class="df-ux-bigstatus '+(j.rider&&j.rider.online?'':'off')+'">'+(j.rider&&j.rider.online?'🟢 Online — '+(lang()==='bn'?'অর্ডার আসবে':'orders will come'):'🔴 Offline — '+(lang()==='bn'?'Online করুন':'go Online'))+'</button>':'')
   +'<div class="df-ux-quick"><button id="dfUxQOrders">🧾 '+t('orders')+'</button><button class="alt" id="dfUxQStatus">'+(isV?'🏪 '+t('status'):'🟢 Online/Offline')+'</button><button class="alt" id="dfUxQSet">⚙️ '+t('settings')+'</button></div>'
   +(recent.length?'<div style="margin-top:14px"><b>'+t('recent')+'</b>'+recent.map(function(o){return '<div style="background:rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;margin-top:8px">#'+esc(String(o.id||'').slice(-6))+' • '+esc(o.status||'')+' • '+money(o.total)+'</div>'}).join('')+'</div>':'');
-  app2.insertBefore(d,app2.firstChild);
+  if(window._dfDashSig===dashHtml&&old)return;
+   if(old)old.remove();
+   window._dfDashSig=dashHtml;d.innerHTML=dashHtml;
+   app2.insertBefore(d,app2.firstChild);
   var bs=d.querySelector('#dfUxBigStatus');if(bs)bs.onclick=function(){if(!callFn(['dfToggleOnline']))dfUxToast(status);setTimeout(function(){dashAt=0;dash()},900)};
   if(isR&&window.L){try{var zm=L.map('dfUxZoneMap',{zoomControl:false}).setView([21.3161654,39.2474133],12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(zm);L.circle([21.3161654,39.2474133],{radius:5000,color:'#f06400',weight:3,fillColor:'#f06400',fillOpacity:.14}).addTo(zm).bindPopup('জেদ্দা জোন ৫ কিমি');L.marker([21.3161654,39.2474133]).addTo(zm);if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(zm)},function(){})}catch(e){}}
   d.querySelector('#dfUxQOrders').onclick=function(){d.scrollIntoView();window.scrollBy(0,420)};
@@ -720,38 +774,42 @@ function apply(){
   var d=CFG.design||DEF.design, ctl=CFG.control||DEF.control;
   window.DF_DESIGN=d; window.DF_CONTROL=ctl;
   var root=document.documentElement.style;
-  root.setProperty('--df',d.primary||'#ea580c'); root.setProperty('--df2',shade(d.primary||'#ea580c',38));
-  root.setProperty('--ink',d.navy||'#10243a'); root.setProperty('--df-radius',(d.buttonRadius==null?14:d.buttonRadius)+'px');
-  root.setProperty('--sh2','0 8px 28px '+(d.primary||'#ea580c')+'38');
-  if(document.body){document.body.classList.toggle('df-header-light',d.headerTheme==='light');
-   document.body.classList.toggle('df-banner-full',d.bannerStyle==='full');
-   document.body.classList.toggle('df-banner-minimal',d.bannerStyle==='minimal');
-   document.body.style.fontSize=(16*(d.fontScale||1))+'px';}
-  if(d.appName)document.title=d.appName+(document.title.indexOf('Vendor')>-1?' Vendor':document.title.indexOf('Rider')>-1?' Rider':'');
-  var logoEl=document.querySelector('header .logo');
-  if(logoEl&&d.appName){logoEl.childNodes.forEach(function(n){if(n.nodeType===3&&n.textContent.trim())n.textContent=d.appName;});}
-  var tag=document.querySelector('header .tag');
-  if(tag&&d.tagline&&d.tagline!=='Fast delivery, Right to Your Door')tag.textContent=d.tagline;
+   var setVar=function(k,v){if(root.getPropertyValue(k)!==v)root.setProperty(k,v)};
+   setVar('--df',d.primary||'#ea580c'); setVar('--df2',shade(d.primary||'#ea580c',38));
+   setVar('--ink',d.navy||'#10243a'); setVar('--df-radius',(d.buttonRadius==null?14:d.buttonRadius)+'px');
+   setVar('--sh2','0 8px 28px '+(d.primary||'#ea580c')+'38');
+   if(document.body){document.body.classList.toggle('df-header-light',d.headerTheme==='light');
+    document.body.classList.toggle('df-banner-full',d.bannerStyle==='full');
+    document.body.classList.toggle('df-banner-minimal',d.bannerStyle==='minimal');
+    var fs=(16*(d.fontScale||1))+'px';if(document.body.style.fontSize!==fs)document.body.style.fontSize=fs;}
+   if(d.appName){var nt2=d.appName+(document.title.indexOf('Vendor')>-1?' Vendor':document.title.indexOf('Rider')>-1?' Rider':'');
+    if(document.title!==nt2)document.title=nt2;}
+   var logoEl=document.querySelector('header .logo');
+   if(logoEl&&d.appName){logoEl.childNodes.forEach(function(n){if(n.nodeType===3&&n.textContent.trim()&&n.textContent!==d.appName)n.textContent=d.appName;});}
+   var tag=document.querySelector('header .tag');
+   if(tag&&d.tagline&&d.tagline!=='Fast delivery, Right to Your Door'&&tag.textContent!==d.tagline)tag.textContent=d.tagline;
   if(d.logo){document.querySelectorAll('img.dflogo,img.dflogofull').forEach(function(im){if(im.src!==d.logo)im.src=d.logo;});}
   // announcement
   var ann=document.getElementById('df-announce');
   if(d.announcement){if(!ann){ann=document.createElement('div');ann.id='df-announce';
      var h=document.querySelector('header'); if(h&&h.parentNode)h.parentNode.insertBefore(ann,h.nextSibling); else document.body.prepend(ann);}
-    if(ann.textContent!==d.announcement)ann.textContent='📣 '+d.announcement;}
+    if(ann.textContent!=='📣 '+d.announcement)ann.textContent='📣 '+d.announcement;}
   else if(ann)ann.remove();
   // version notice
   var vb=document.getElementById('df-versionbar'), v=ctl.version||{};
   var dismissed=localStorage.getItem('df_ver_dismiss')===v.latest;
   if(v.latest&&!dismissed){if(!vb){vb=document.createElement('div');vb.id='df-versionbar';
      var h2=document.querySelector('header'); if(h2&&h2.parentNode)h2.parentNode.insertBefore(vb,h2.nextSibling); else document.body.prepend(vb);}
-    vb.innerHTML='⬆️ '+esc(v.message||'নতুন আপডেট এসেছে')+' (v'+esc(v.latest)+') '+(v.url?' <a href="'+esc(v.url)+'" target="_blank">আপডেট করুন</a>':'')+' <button style="margin-left:8px" onclick="localStorage.setItem(\'df_ver_dismiss\',\''+esc(v.latest)+'\');this.parentNode.remove()">✕</button>';}
+    var vbh='⬆️ '+esc(v.message||'নতুন আপডেট এসেছে')+' (v'+esc(v.latest)+') '+(v.url?' <a href="'+esc(v.url)+'" target="_blank">আপডেট করুন</a>':'')+' <button style="margin-left:8px" onclick="localStorage.setItem(\'df_ver_dismiss\',\''+esc(v.latest)+'\');this.parentNode.remove()">✕</button>';
+     if(vb._dfh!==vbh){vb._dfh=vbh;vb.innerHTML=vbh}}
   else if(vb)vb.remove();
   // maintenance
   var isStaff=/Vendor|Rider/.test(document.title);
   var mo=document.getElementById('df-maint');
   if(ctl.maintenance&&ctl.maintenance.on&&!isStaff){
     if(!mo){mo=document.createElement('div');mo.id='df-maint';document.body.appendChild(mo);}
-    mo.innerHTML='<div class="big">🛠️</div><h2>'+esc(d.appName||'DoorFast')+'</h2><p>'+esc(ctl.maintenance.message||'রক্ষণাবেক্ষণের জন্য সাময়িক বন্ধ আছে।')+'</p>';
+    var moh='<div class="big">🛠️</div><h2>'+esc(d.appName||'DoorFast')+'</h2><p>'+esc(ctl.maintenance.message||'রক্ষণাবেক্ষণের জন্য সাময়িক বন্ধ আছে।')+'</p>';
+     if(mo._dfh!==moh){mo._dfh=moh;mo.innerHTML=moh}
   } else if(mo)mo.remove();
   applySections(d); applyFeatures(ctl);
  }catch(e){}
@@ -775,7 +833,8 @@ function applySections(d){
    var items=[].slice.call(cats.children);
    items.sort(function(a,b){var ia=d.categories.indexOf(a.textContent.trim()),ib=d.categories.indexOf(b.textContent.trim());
      return (ia<0?99:ia)-(ib<0?99:ib);});
-   items.forEach(function(it){cats.appendChild(it);});
+   var curItems=[].slice.call(cats.children);
+    if(items.some(function(it,i){return curItems[i]!==it}))items.forEach(function(it){cats.appendChild(it);});
  }
  var order={}; d.sections.forEach(function(s,i){order[s.key]={i:i,on:s.enabled!==false};});
  var kids=[].slice.call(app.children), groups=[], cur=null;
@@ -786,15 +845,20 @@ function applySections(d){
    else cur=null;
  });
  if(groups.length<2)return;
+   var sortedKeys=groups.slice().sort(function(a,b){return ((order[a.key]||{}).i||99)-((order[b.key]||{}).i||99);}).map(function(g){return g.key}).join('|');
+   var curKeys=groups.map(function(g){return g.key}).join('|');
+   var visOk=groups.every(function(g){var on=!order[g.key]||order[g.key].on;
+     return g.els.every(function(el){return (el.style.display!=='none')===!!on})});
+   if(sortedKeys===curKeys&&visOk)return; /* already in place: moving nodes replays animations/maps */
  // placeholders at group slots
  var slots=groups.map(function(g){var ph=document.createComment('df-slot');g.els[0].parentNode.insertBefore(ph,g.els[0]);return ph;});
  groups.forEach(function(g){g.els.forEach(function(el){el.remove();});});
  var sorted=groups.slice().sort(function(a,b){return ((order[a.key]||{}).i||99)-((order[b.key]||{}).i||99);});
  sorted.forEach(function(g,i){var ph=slots[i];var on=!order[g.key]||order[g.key].on;
-   g.els.forEach(function(el){el.style.display=on?'':'none';ph.parentNode.insertBefore(el,ph);});});
+   g.els.forEach(function(el){var dv=on?'':'none';if(el.style.display!==dv)el.style.display=dv;ph.parentNode.insertBefore(el,ph);});});
  slots.forEach(function(ph){ph.remove();});
 }
-function hideEl(el){if(el)el.style.display='none';}
+function hideEl(el){if(el&&el.style.display!=='none')el.style.display='none';}
 function applyFeatures(ctl){
  var f=ctl.features||{}; var app=document.getElementById('app')||document.body;
  var clickables=app.querySelectorAll('button,[onclick],nav button,.df-tile,.df-chip');
@@ -810,9 +874,11 @@ function applyFeatures(ctl){
 }
 async function loadCfg(){
  try{var r=await fetch(server()+'/api/home'); var j=await r.json();
-  if(j.design){CFG={design:j.design,control:j.control||DEF.control};
-   try{localStorage.setItem('df_cfg',JSON.stringify(CFG));}catch(e){}
-   apply();}
+  if(j.design){var nc={design:j.design,control:j.control||DEF.control};
+    var ns=JSON.stringify(nc);
+    if(ns!==window._dfCfgSig){window._dfCfgSig=ns;CFG=nc;
+     try{localStorage.setItem('df_cfg',ns);}catch(e){}
+     apply();}}
  }catch(e){}
 }
 var obs=new MutationObserver(function(){if(!applying){clearTimeout(window._dfCfgT);window._dfCfgT=setTimeout(apply,60);}});
@@ -1000,17 +1066,19 @@ function peopleRows(title,kind,list){
 }
 function renderPeopleOrders(){
  var p=el('dfccpeople'),o=el('dfccorders');if(!p||!o)return;
- if(typeof DATA==='undefined'||!DATA){p.textContent='লগইন করলে দেখা যাবে';o.textContent='';return;}
- p.innerHTML=peopleRows('👤 কাস্টমার','customer',DATA.customers)
+ if(typeof DATA==='undefined'||!DATA){if(p.textContent!=='লগইন করলে দেখা যাবে')p.textContent='লগইন করলে দেখা যাবে';if(o.textContent)o.textContent='';return;}
+ var _ph=peopleRows('👤 কাস্টমার','customer',DATA.customers)
    +peopleRows('🏪 Vendor (রেস্টুরেন্ট)','vendor',DATA.restaurants)
    +peopleRows('🛵 রাইডার','rider',DATA.riders);
+ if(p._dfHtml!==_ph){p._dfHtml=_ph;p.innerHTML=_ph}
  var orders=(DATA.orders||[]).slice(0,20);
- o.innerHTML=orders.length?orders.map(function(x){
+ var _oh2=orders.length?orders.map(function(x){
   return '<div class="secrow"><b>#'+esc(x.id)+'</b><span>'+esc(x.restaurantName||'')+' • ৳'+x.total+' • '+esc(x.statusBn||x.status)+(x.refunded?' • 💸 Refunded':'')+'</span>'
   +(x.status!=='delivered'&&x.status!=='cancelled'?'<button class="gray" onclick="dfccOrder(\''+x.id+'\',\'cancel\')">❌ বাতিল</button>':'')
   +(x.refunded?'<button class="gray" onclick="dfccOrder(\''+x.id+'\',\'unrefund\')">↩️ Refund তুলুন</button>'
               :'<button class="gray" onclick="dfccOrder(\''+x.id+'\',\'refund\')">💸 Refund</button>')
   +'</div>'}).join(''):'<p class="meta">কোনো অর্ডার নেই</p>';
+ if(o._dfHtml!==_oh2){o._dfHtml=_oh2;o.innerHTML=_oh2}
 }
 setInterval(function(){
  if(!el('dfcc')){build();return;}
@@ -1174,7 +1242,10 @@ function onSearch(){
 }
 function openCat(id,scroll){
  if(!CATS.some(function(c){return c.id===id}))id='dashboard';
+ var already=active===id&&document.querySelector('.dfcat-sec.on')&&
+  document.querySelector('.dfcat-sec.on').id==='dfcat-sec-'+id;
  active=id;localStorage.setItem('df_admin_cat',id);
+ if(already){if(scroll)window.scrollTo({top:0,behavior:'smooth'});return}
  try{history.replaceState(null,'','#cat-'+id)}catch(e){}
  document.querySelectorAll('.dfcat-sec').forEach(function(s){s.classList.toggle('on',s.id==='dfcat-sec-'+id)});
  document.querySelectorAll('.dfcat-sidebtn,.dfcat-navbtn').forEach(function(b){
@@ -1204,16 +1275,24 @@ function splitGroups(container,firstCat,rules,splitKey){
  });
  if(cur.nodes.length)groups.push(cur);
  var used={};
+ function inPlace(parent,nodes){
+  var kids=[].slice.call(parent.childNodes).filter(function(n){
+   return !(n.nodeType===3&&!n.nodeValue.trim())});
+  var want=nodes.filter(function(n){return !(n.nodeType===3&&!n.nodeValue.trim())});
+  return kids.length===want.length&&want.every(function(n,i){return kids[i]===n});
+ }
  groups.forEach(function(g){
   if(g.cat===firstCat){
-   g.nodes.forEach(function(n){container.appendChild(n)});used[g.cat]=true;return;
+   if(!inPlace(container,g.nodes))g.nodes.forEach(function(n){container.appendChild(n)});
+   used[g.cat]=true;return;
   }
   var wid='dfcat-split-'+splitKey+'-'+g.cat;
   var card=el(wid);
   if(!card){card=document.createElement('div');card.className='card';card.id=wid}
   moveTo(card,g.cat);
   var body=splitCard(wid);
-  if(!used[g.cat])body.innerHTML='';
+  if(used[g.cat]||inPlace(body,g.nodes)){used[g.cat]=true;moveTo(card,g.cat);return}
+  body.innerHTML='';
   used[g.cat]=true;
   g.nodes.forEach(function(n){body.appendChild(n)});
   moveTo(card,g.cat);
@@ -1224,14 +1303,16 @@ function categorize(){
  var stats=cardOf('stats');
  if(stats){
   var cu=el('customers');
-  if(cu&&stats.contains(cu)){
-   var cc=el('dfcat-customers-card');
-   if(!cc){cc=document.createElement('div');cc.className='card';cc.id='dfcat-customers-card';moveTo(cc,'customers')}
-   cc.appendChild(cu);
-  }
-  var fb=el('dfcat-folders');
-  if(fb&&stats.parentNode!==secBody('dashboard'))secBody('dashboard').insertBefore(stats,fb.nextSibling);
-  else moveTo(stats,'dashboard');
+   if(cu&&stats.contains(cu)){
+    var cc=el('dfcat-customers-card');
+    if(!cc){cc=document.createElement('div');cc.className='card';cc.id='dfcat-customers-card';moveTo(cc,'customers')}
+    if(cu.parentNode!==cc)cc.appendChild(cu);
+   }
+   var fb=el('dfcat-folders');
+   if(fb&&stats.parentNode===secBody('dashboard')){
+    if(stats.previousSibling!==fb)secBody('dashboard').insertBefore(stats,fb.nextSibling);
+   }else if(fb)secBody('dashboard').insertBefore(stats,fb.nextSibling);
+   else moveTo(stats,'dashboard');
  }
  moveTo(el('otpcard'),'settings');
  moveTo(cardOf('zones'),'zones');
@@ -1276,6 +1357,9 @@ function categorize(){
  document.querySelectorAll('#panel > .card, body > .card').forEach(function(card){
   if(card.id==='login')return;
   moveTo(card,'dashboard');
+ });
+ ['df-admin-live-card','dfidz','df-admin-server-card'].forEach(function(id){
+  var c=el(id);if(c&&c.parentNode===el('panel'))moveTo(c,'dashboard');
  });
  updateCounts();syncLogin();
 }
@@ -1539,10 +1623,11 @@ function fix(){
  var tag=document.querySelector('header>div');
  if(tag&&!tag.dataset.v31){tag.dataset.v31='1';tag.textContent=(localStorage.getItem('df_lang')==='en')?'Manage your whole business':'মোবাইল থেকে পুরো ব্যবসা পরিচালনা করুন';}
  var s=document.getElementById('dfcat-search');
- if(s)s.placeholder=(localStorage.getItem('df_lang')==='en')?'🔎 Search menu…':'🔎 মেনু খুঁজুন…';
+ var sph=(localStorage.getItem('df_lang')==='en')?'🔎 Search menu…':'🔎 মেনু খুঁজুন…';
+ if(s&&s.placeholder!==sph)s.placeholder=sph;
  var keep={dashboard:1,orders:1,riders:1,settings:1};
  document.querySelectorAll('#dfcat-bottom .dfcat-navbtn').forEach(function(b){
-  if(!keep[b.getAttribute('data-cat')])b.classList.add('dfhide');});
+  if(!keep[b.getAttribute('data-cat')]&&!b.classList.contains('dfhide'))b.classList.add('dfhide');});
 }
 var t;function tick(){clearTimeout(t);t=setTimeout(function(){try{fix()}catch(e){}},90)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
@@ -1677,11 +1762,12 @@ function buildSettings(){
  try{
   var D=(typeof DATA!=='undefined'&&DATA)||null;
   if(D&&D.admin){
-   var cur=el('dfa-curemail');if(cur&&D.admin.email)cur.textContent=D.admin.email;
-   var si=el('dfa-sessinfo');
-   if(si)si.textContent=L('লগইন: ','Logged in via ')+(D.admin.method==='gmail-otp'?'Gmail OTP ✅':D.admin.method||'password')
-    +(D.admin.expiresAt?(' • '+L('সেশন শেষ হবে ','Session ends ')+new Date(D.admin.expiresAt).toLocaleString()):'')
-    +' • '+L('সেশন মেয়াদ ১২ ঘণ্টা','12-hour session');
+   var cur=el('dfa-curemail');if(cur&&D.admin.email&&cur.textContent!==D.admin.email)cur.textContent=D.admin.email;
+    var si=el('dfa-sessinfo');
+    var sit=L('লগইন: ','Logged in via ')+(D.admin.method==='gmail-otp'?'Gmail OTP ✅':D.admin.method||'password')
+     +(D.admin.expiresAt?(' • '+L('সেশন শেষ হবে ','Session ends ')+new Date(D.admin.expiresAt).toLocaleString()):'')
+     +' • '+L('সেশন মেয়াদ ১২ ঘণ্টা','12-hour session');
+    if(si&&si.textContent!==sit)si.textContent=sit;
   }
  }catch(e){}
 }
@@ -1864,9 +1950,10 @@ function walk(root){
  els.forEach(function(e){if(skipEl(e))return;['placeholder','title','aria-label','alt'].forEach(function(a){
    var val=e.getAttribute&&e.getAttribute(a);if(val){var nv=tr(val);if(nv!==val)e.setAttribute(a,nv)}})});
 }
-function sweep(){var lb=document.getElementById('dflang');if(lb)lb.textContent=(lang==='en'?'বাংলা':'English');
- walk(document.body);if(document.title)document.title=tr(document.title);
- document.documentElement.lang=lang;}
+function sweep(){var lb=document.getElementById('dflang');var lt=(lang==='en'?'বাংলা':'English');
+ if(lb&&lb.textContent!==lt)lb.textContent=lt;
+ walk(document.body);if(document.title){var nt=tr(document.title);if(nt!==document.title)document.title=nt}
+ if(document.documentElement.lang!==lang)document.documentElement.lang=lang;}
 var busy=false,pending=false;
 function schedule(){if(busy){pending=true;return}busy=true;
  setTimeout(function(){sweep();busy=false;if(pending){pending=false;schedule()}},40)}
@@ -1890,7 +1977,7 @@ window.confirm=function(m){return _confirm.call(window,tr(String(m)))};
 <style id="df-admin-shotfix">
 /* Bell in top-right corner, never stuck to the title */
 header{padding-right:118px!important}
-header h1{max-width:calc(100vw - 190px)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+header h1{max-width:100%!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 #dfbell{position:fixed!important;top:14px!important;right:12px!important;left:auto!important;width:40px!important;height:40px!important;background:rgba(255,255,255,.12)!important;border-radius:12px!important;z-index:1003!important}
 #dfavatar{top:16px!important;right:60px!important}
 #dfham{display:none!important}
@@ -2071,7 +2158,10 @@ setInterval(function(){try{build()}catch(e){}},2500);
 function EN(){try{return localStorage.getItem('df_lang')==='en'}catch(e){return false}}
 function L(bn,en){return EN()?en:bn}
 function el(id){return document.getElementById(id)}
-function setId(inp,bn,en){if(!inp)return;inp.placeholder=L(bn,en);inp.removeAttribute('inputmode');inp.setAttribute('autocomplete','username');if(inp.type==='tel'||inp.type==='email')inp.type='text'}
+function setId(inp,bn,en){if(!inp)return;var ph=L(bn,en);if(inp.placeholder!==ph)inp.placeholder=ph;
+ if(inp.hasAttribute('inputmode'))inp.removeAttribute('inputmode');
+ if(inp.getAttribute('autocomplete')!=='username')inp.setAttribute('autocomplete','username');
+ if(inp.type==='tel'||inp.type==='email')inp.type='text'}
 function tick(){
  // customer + website
  var ac=el('acphone');
@@ -2079,14 +2169,16 @@ function tick(){
   if(!el('acemail')){var em=document.createElement('input');em.id='acemail';em.type='email';em.setAttribute('inputmode','email');em.setAttribute('autocomplete','email');
    em.placeholder=L('ইমেইল (নতুন অ্যাকাউন্টের জন্য, ঐচ্ছিক)','Email (for new account, optional)');
    ac.parentNode.insertBefore(em,ac.nextSibling)}
-  else el('acemail').placeholder=L('ইমেইল (নতুন অ্যাকাউন্টের জন্য, ঐচ্ছিক)','Email (for new account, optional)')}
+  else{var ace=el('acemail'),acp=L('ইমেইল (নতুন অ্যাকাউন্টের জন্য, ঐচ্ছিক)','Email (for new account, optional)');
+    if(ace.placeholder!==acp)ace.placeholder=acp}}
  // profile email/phone
  var pf=el('pfname');
  if(pf&&typeof DF_USER!=='undefined'&&DF_USER){
   if(!el('pfphone')){var pp=document.createElement('input');pp.id='pfphone';pp.value=DF_USER.phone||'';pf.parentNode.insertBefore(pp,pf.nextSibling)}
   if(!el('pfemail')){var pe=document.createElement('input');pe.id='pfemail';pe.type='email';pe.value=DF_USER.email||'';el('pfphone').parentNode.insertBefore(pe,el('pfphone').nextSibling)}
-  el('pfphone').placeholder=L('মোবাইল নম্বর','Mobile number');
-  el('pfemail').placeholder=L('ইমেইল','Email')}
+  var pfp=L('মোবাইল নম্বর','Mobile number'),pfe=L('ইমেইল','Email');
+   if(el('pfphone').placeholder!==pfp)el('pfphone').placeholder=pfp;
+   if(el('pfemail').placeholder!==pfe)el('pfemail').placeholder=pfe}
  // vendor / rider
  setId(el('vphone'),'মোবাইল নম্বর বা ইমেইল','Mobile number or email');
  setId(el('rphone'),'মোবাইল নম্বর বা ইমেইল','Mobile number or email');
@@ -2183,8 +2275,8 @@ function tick(){
  var groups=[['riders','rider',DATA.riders,'🛵 '+L('রাইডার আইডি চালু / বন্ধ / মুছুন','Rider IDs: activate / deactivate / remove')],
              ['vendors','vendor',DATA.restaurants,'🏪 '+L('Vendor আইডি চালু / বন্ধ / মুছুন','Vendor IDs: activate / deactivate / remove')],
              ['customers','customer',DATA.customers,'👤 '+L('কাস্টমার আইডি চালু / বন্ধ / মুছুন','Customer IDs: activate / deactivate / remove')]];
- var s=JSON.stringify(groups.map(function(g){return (g[2]||[]).map(function(x){return x.id+(x.blocked?1:0)+(x.active===false?0:1)})}))+L('bn','en');
  groups.forEach(function(g){
+  var s=JSON.stringify((g[2]||[]).map(function(x){return[x.id,x.name,x.phone,x.email,x.blocked?1:0,x.active===false?0:1]}))+L('bn','en');
   var sec=document.getElementById('dfcat-sec-'+g[0]);if(!sec)return;
   var body=sec.querySelector('.dfcat-body')||sec;
   var card=document.getElementById('dfpm-'+g[0]);
@@ -2345,7 +2437,8 @@ function enhanceAdminMaps(){if(ROLE!=='admin')return;
 function scan(){try{enhanceOtp()}catch(e){}try{enhancePicker()}catch(e){}
  try{enhanceRiderMap()}catch(e){}try{enhanceAdminMaps()}catch(e){}}
 scan();setInterval(scan,1200);
-if(window.MutationObserver)new MutationObserver(function(){scan()}).observe(document.body,{childList:true,subtree:true});
+ if(window.MutationObserver){var scanT=null;
+  new MutationObserver(function(){clearTimeout(scanT);scanT=setTimeout(scan,180)}).observe(document.body,{childList:true,subtree:true});}
 })();
 </script>
 
@@ -3030,8 +3123,9 @@ function enhance(el){
  var scope=parent;
  Array.prototype.forEach.call(scope.querySelectorAll(':scope > .df-target-btn'),function(b){b.remove()});
  var wrap;
- if(parent.classList.contains('df-locate-wrap')){wrap=parent}
- else{
+  if(parent.classList.contains('df-locate-wrap')){wrap=parent}
+  else if(el.tagName==='IFRAME'){return} /* moving an iframe reloads it (blank map); generated maps already sit in .df-locate-wrap */
+  else{
   wrap=document.createElement('div');wrap.className='df-locate-wrap';
   try{var cs=getComputedStyle(el);
    wrap.style.marginTop=cs.marginTop;wrap.style.marginBottom=cs.marginBottom;
@@ -3046,14 +3140,21 @@ function enhance(el){
  try{var m=mapFor(el);if(m&&m.invalidateSize)setTimeout(function(){m.invalidateSize()},60)}catch(e){}
 }
 function scan(){
- hookLeaflet();
- try{
-  document.querySelectorAll('.leaflet-container, iframe.dfv-map, iframe.dflv-map').forEach(enhance);
- }catch(e){}
-}
-scan();
-if(window.MutationObserver)new MutationObserver(function(){scan()}).observe(document.documentElement,{childList:true,subtree:true});
-setInterval(scan,1500);
+  hookLeaflet();
+  try{
+   document.querySelectorAll('.leaflet-container, iframe.dfv-map, iframe.dflv-map').forEach(enhance);
+   document.querySelectorAll('.leaflet-container').forEach(function(el){
+    if(!el.offsetParent||!el.clientWidth||!el.clientHeight)return;
+    var m=mapFor(el);if(!m||!m.invalidateSize)return;
+    var sz=m.getSize&&m.getSize();
+    if(!sz||Math.abs(sz.x-el.clientWidth)>2||Math.abs(sz.y-el.clientHeight)>2)m.invalidateSize();
+   });
+  }catch(e){}
+ }
+ scan();
+ if(window.MutationObserver){var scanT2=null;
+  new MutationObserver(function(){clearTimeout(scanT2);scanT2=setTimeout(scan,180)}).observe(document.documentElement,{childList:true,subtree:true});}
+ setInterval(scan,1500);
 })();
 </script>
 
@@ -3163,8 +3264,9 @@ function build(){
  +'<h4>🏪 Vendor পিন লোকেশন এডিট</h4><select id="dfz-vsel"></select>'
  +'<div class="g2"><input id="dfz-elat" placeholder="Lat"><input id="dfz-elng" placeholder="Lng"></div>'
  +'<button class="gray" id="dfz-elive">📍 লাইভ লোকেশন নিন</button> <button class="green" id="dfz-esave">📌 পিন সেভ করুন</button>';
- panel.appendChild(d);
- el('dfz-radd').onclick=async function(){try{var j=await call('/api/admin/riders',{name:el('dfz-rname').value,phone:el('dfz-rphone').value,email:el('dfz-remail').value,password:el('dfz-rpass').value,zoneId:el('dfz-rzone').value||null});alert(j.message||'রাইডার আইডি তৈরি হয়েছে ✅');window._ASIG='';if(window.load)load()}catch(e){alert('❌ '+e.message)}};
+ var dashB=document.querySelector('#dfcat-sec-dashboard .dfcat-body');
+  (dashB||panel).appendChild(d);
+  el('dfz-radd').onclick=async function(){try{var j=await call('/api/admin/riders',{name:el('dfz-rname').value,phone:el('dfz-rphone').value,email:el('dfz-remail').value,password:el('dfz-rpass').value,zoneId:el('dfz-rzone').value||null});alert(j.message||'রাইডার আইডি তৈরি হয়েছে ✅');window._ASIG='';if(window.load)load()}catch(e){alert('❌ '+e.message)}};
  el('dfz-vadd').onclick=async function(){try{var j=await call('/api/admin/restaurants',{name:el('dfz-vname').value,phone:el('dfz-vphone').value,email:el('dfz-vemail').value,password:el('dfz-vpass').value,address:el('dfz-vaddr').value,lat:el('dfz-vlat').value,lng:el('dfz-vlng').value});alert(j.message||'Vendor আইডি তৈরি হয়েছে ✅');window._ASIG='';if(window.load)load()}catch(e){alert('❌ '+e.message)}};
  el('dfz-esave').onclick=async function(){try{var j=await call('/api/admin/vendor-pin',{id:el('dfz-vsel').value,lat:el('dfz-elat').value,lng:el('dfz-elng').value});alert(j.message||'পিন সেভ হয়েছে 📍');window._ASIG='';if(window.load)load()}catch(e){alert('❌ '+e.message)}};
  function live(latId,lngId){if(!navigator.geolocation)return alert('এই ফোনে লোকেশন পাওয়া যাচ্ছে না');navigator.geolocation.getCurrentPosition(function(p){el(latId).value=p.coords.latitude.toFixed(7);el(lngId).value=p.coords.longitude.toFixed(7);if(marker)marker.setLatLng([p.coords.latitude,p.coords.longitude]);if(map)map.setView([p.coords.latitude,p.coords.longitude],15);alert('লাইভ লোকেশন বসেছে 📍')},function(){alert('লোকেশন অনুমতি দিন, তারপর আবার চেষ্টা করুন')})}
@@ -3173,7 +3275,10 @@ function build(){
  el('dfz-vsel').onchange=fillEdit;
  initMap();refresh(true);
 }
-function fillEdit(){var r=rests().find(function(x){return x.id===el('dfz-vsel').value});if(!r)return;el('dfz-elat').value=r.lat==null?'':r.lat;el('dfz-elng').value=r.lng==null?'':r.lng;if(r.lat!=null&&marker){marker.setLatLng([r.lat,r.lng]);if(map)map.setView([r.lat,r.lng],14)}}
+function fillEdit(){var r=rests().find(function(x){return x.id===el('dfz-vsel').value});if(!r)return;
+ var ae=document.activeElement;
+ if(ae&&(ae.id==='dfz-elat'||ae.id==='dfz-elng'))return;
+ el('dfz-elat').value=r.lat==null?'':r.lat;el('dfz-elng').value=r.lng==null?'':r.lng;if(r.lat!=null&&marker){marker.setLatLng([r.lat,r.lng]);if(map)map.setView([r.lat,r.lng],14)}}
 function initMap(){
  function go(){if(map||!window.L||!el('dfzmap'))return;try{map=L.map('dfzmap').setView([21.3161654,39.2474133],13);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);zones().forEach(function(z){L.circle([z.lat,z.lng],{radius:(z.radiusKm||5)*1000,color:'#ea580c'}).addTo(map).bindPopup(esc(z.name))});marker=L.marker([21.3161654,39.2474133],{draggable:true}).addTo(map);
   function set(ll){el('dfz-vlat').value=ll.lat.toFixed(7);el('dfz-vlng').value=ll.lng.toFixed(7);el('dfz-elat').value=ll.lat.toFixed(7);el('dfz-elng').value=ll.lng.toFixed(7)}
@@ -3185,10 +3290,14 @@ function refresh(force){
  if(!el('dfidz')){build();return}
  var s2=JSON.stringify([zones().map(function(z){return z.id}),riders().map(function(r){return[r.id,r.zoneId,r.blocked]}),rests().map(function(r){return[r.id,r.lat,r.lng]})]);
  if(!force&&s2===sig)return;sig=s2;
- var rz=el('dfz-rzone'),cur=rz.value;rz.innerHTML=zoneOpts(cur);rz.value=cur;
+ var rz=el('dfz-rzone'),cur=rz.value;var _zo=zoneOpts(cur);
+ if(rz._dfHtml!==_zo){rz._dfHtml=_zo;rz.innerHTML=_zo;rz.value=cur}
  el('dfz-rlist').innerHTML=riders().map(function(r){return '<div class="row">🛵 <b>'+esc(r.name)+'</b> <small>'+esc(r.phone||'')+' '+esc(r.email||'')+(r.blocked?' • 🚫 বন্ধ':'')+'</small><select data-rzone="'+r.id+'">'+zoneOpts(r.zoneId||'')+'</select></div>'}).join('')||'<small>রাইডার নেই</small>';
  el('dfz-rlist').querySelectorAll('[data-rzone]').forEach(function(sel){sel.onchange=async function(){try{var j=await call('/api/admin/rider-zone',{id:sel.dataset.rzone,zoneId:sel.value||null});alert(j.message||'জোন সেভ হয়েছে ✅');window._ASIG='';if(window.load)load()}catch(e){alert('❌ '+e.message)}}});
- var vs=el('dfz-vsel'),vc=vs.value;vs.innerHTML=rests().map(function(r){return '<option value="'+r.id+'">'+esc(r.name)+(r.lat!=null?' 📍':' (পিন নেই)')+'</option>'}).join('');if(vc&&rests().some(function(r){return r.id===vc}))vs.value=vc;fillEdit();
+ var vs=el('dfz-vsel'),vc=vs.value;
+ var _vo=rests().map(function(r){return '<option value="'+r.id+'">'+esc(r.name)+(r.lat!=null?' 📍':' (পিন নেই)')+'</option>'}).join('');
+ if(vs._dfHtml!==_vo){vs._dfHtml=_vo;vs.innerHTML=_vo;if(vc&&rests().some(function(r){return r.id===vc}))vs.value=vc}
+ fillEdit();
 }
 setInterval(function(){try{refresh(false)}catch(e){}},2500);
 })();
@@ -3302,7 +3411,8 @@ function fieldWrap(inp,icon,withEye){
   eye.onclick=function(){inp.type=inp.type==='password'?'text':'password';eye.textContent=inp.type==='password'?'👁️':'🙈'};
   w.appendChild(eye)}
  return w}
-function anim(el,i){el.classList.add('dfl-anim');el.style.setProperty('--i',Math.min(i,12));return el}
+function anim(el,i){el.classList.add('dfl-anim');el.style.setProperty('--i',Math.min(i,12));
+ setTimeout(function(){el.classList.remove('dfl-anim')},1700);return el}
 function stagger(els){Array.prototype.slice.call(els,0,14).forEach(function(e,i){
  if(e&&!e.classList.contains('dfl-anim'))anim(e,i)})}
 
@@ -3322,18 +3432,19 @@ function serverCard(){
   +(exp?'<br>⏳ '+L('সেশন শেষ','Session expires')+': <b>'+exp+'</b>':'')
   +'<br>🔐 '+L('লগইন: User ID / মোবাইল / ইমেইল + পাসওয়ার্ড, অথবা Gmail OTP','Login: User ID / mobile / email + password, or Gmail OTP')
   +'</div>';
- panel.insertBefore(c,panel.firstChild);
+ var dashB2=document.querySelector('#dfcat-sec-dashboard .dfcat-body');
+  if(dashB2)dashB2.insertBefore(c,dashB2.firstChild);else panel.insertBefore(c,panel.firstChild);
 }
 function build(){
  var login=el('login'),panel=el('panel');if(!login)return;
  var loginVisible=login.style.display!=='none'&&getComputedStyle(login).display!=='none';
- if(!loginVisible){document.body.classList.remove('dfl-open','df-admin-login');
+ if(!loginVisible){if(document.body.classList.contains('dfl-open'))document.body.classList.remove('dfl-open','df-admin-login');
    if(panel&&getComputedStyle(panel).display!=='none'){
      try{serverCard()}catch(e){}
      if(!staggeredPanel){staggeredPanel=true;
        setTimeout(function(){stagger(panel.querySelectorAll(':scope > .card'))},60)}}
    return}
- document.body.classList.add('dfl-open','df-admin-login');
+ if(!document.body.classList.contains('dfl-open'))document.body.classList.add('dfl-open','df-admin-login');
  var both=el('dfboth');if(!both||login.classList.contains('df-login-page'))return;
  var logoImg=login.querySelector('.dflogofull')||document.querySelector('header .dflogo');
  var logoSrc=logoImg?logoImg.src:'';
@@ -3433,7 +3544,7 @@ function run(){
  var panel=document.getElementById('panel');
  var card=document.getElementById('df-admin-live-card');
  if(!panel||typeof DATA==='undefined'||!DATA||panel.style.display==='none'||getComputedStyle(panel).display==='none'){
-   if(card)card.style.display='none'; return;
+   if(card&&card.style.display!=='none')card.style.display='none'; return;
  }
  var locs=[],seen={};
  (DATA.riderLocations||[]).forEach(function(x){
@@ -3445,29 +3556,119 @@ function run(){
    if(o.riderLocation&&o.riderLocation.lat!=null&&!seen[o.riderId]){seen[o.riderId]=1;
      locs.push({lat:+o.riderLocation.lat,lng:+o.riderLocation.lng,name:o.riderName||'',fresh:true,order:o.id});}
  });
- if(!locs.length){if(card)card.style.display='none';sig='';return}
- var s=JSON.stringify(locs.map(function(x){return[x.name,x.lat.toFixed(4),x.lng.toFixed(4),x.order||'',EN()]}));
- if(card&&s===sig){card.style.display='';return}
+ if(!locs.length){if(card&&card.style.display!=='none')card.style.display='none';sig='';return}
+ var s=JSON.stringify(locs.map(function(x){return[x.name,Math.round(x.lat*500)/500,Math.round(x.lng*500)/500,x.order||'',EN()]}));
+ var dashBody=document.querySelector('#dfcat-sec-dashboard .dfcat-body');
+ if(card&&s===sig){
+  if(card.style.display)card.style.display='';
+  /* fresh exact-location links without touching map iframes */
+  var links=card.querySelectorAll('.dflv-row a');
+  locs.forEach(function(x,i){var href='https://www.google.com/maps?q='+x.lat+','+x.lng;
+   if(links[i]&&links[i].getAttribute('href')!==href)links[i].setAttribute('href',href)});
+  if(dashBody&&card.parentNode!==dashBody)dashBody.insertBefore(card,dashBody.firstChild);
+  return}
  sig=s;
  if(!card){card=document.createElement('div');card.className='card';card.id='df-admin-live-card'}
  var h='<h3>🛵 '+L('রাইডার লাইভ ট্র্যাকিং','Rider live tracking')+'</h3>';
  locs.forEach(function(x){
-   var d=0.012,bbox=(x.lng-d)+','+(x.lat-d)+','+(x.lng+d)+','+(x.lat+d);
+   var rla=Math.round(x.lat*500)/500,rln=Math.round(x.lng*500)/500;
+   var d=0.012,bbox=(rln-d)+','+(rla-d)+','+(rln+d)+','+(rla+d);
    h+='<div class="dflv-row">🛵 '+esc(L('রাইডার লাইভ লোকেশন','Rider live location')+(x.name?' · '+x.name:'')+(x.order?' · #'+x.order:''))
      +'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+x.lat+','+x.lng+'">'+L('ম্যাপে দেখুন','Open map')+' ›</a></div>'
-     +'<iframe class="dflv-map" loading="lazy" title="Rider live location" src="https://www.openstreetmap.org/export/embed.html?bbox='+bbox+'&layer=mapnik&marker='+x.lat+','+x.lng+'"></iframe>';
+     +'<div class="df-locate-wrap"><iframe class="dflv-map" loading="lazy" title="Rider live location" src="https://www.openstreetmap.org/export/embed.html?bbox='+bbox+'&layer=mapnik&marker='+rla+','+rln+'"></iframe></div>';
  });
- card.innerHTML=h;card.style.display='';
- if(card.parentNode!==panel)panel.insertBefore(card,panel.firstChild);
+ if(window.dfMorph)dfMorph(card,h);else card.innerHTML=h;
+ if(card.style.display)card.style.display='';
+ if(dashBody){if(card.parentNode!==dashBody)dashBody.insertBefore(card,dashBody.firstChild)}
+ else if(card.parentNode!==panel)panel.insertBefore(card,panel.firstChild);
 }
 setInterval(function(){try{run()}catch(e){}},1500);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
 })();
 </script>
+<!-- DF-COMPACT-MENU v1: smaller menu options, clean categories, readable, no truncation -->
+<style id="df-compact-menu">
+/* drawer menu (vendor + admin) */
+.dfv4-drawer{width:min(86vw,340px)!important;padding:16px 14px 14px!important;border-radius:0 24px 24px 0!important}
+.dfv4-mhead{gap:10px!important;margin-bottom:12px!important}
+.dfv4-mhead img{width:46px!important;height:46px!important;border-radius:14px!important}
+.dfv4-mhead b{font-size:17.5px!important;line-height:1.2!important;overflow-wrap:anywhere!important}
+.dfv4-mhead small{font-size:12px!important;overflow-wrap:anywhere!important}
+.dfv4-x{width:38px!important;height:38px!important;font-size:16px!important}
+.dfv4-online{gap:10px!important;border-radius:18px!important;padding:12px 13px!important;margin-bottom:4px!important}
+.dfv4-online b{font-size:15.5px!important}
+.dfv4-online small{font-size:12px!important}
+.dfv4-switch{width:58px!important;height:34px!important;min-height:34px!important}
+.dfv4-switch::after{width:26px!important;height:26px!important}
+.dfv4-switch.on::after{left:28px!important}
+.dfv4-cat{font-size:11px!important;letter-spacing:1.6px!important;margin:13px 4px 6px!important}
+.dfv4-group{border-radius:17px!important}
+.dfv4-row{gap:10px!important;padding:8px 12px!important;min-height:52px!important}
+.dfv4-row .ic{width:36px!important;height:36px!important;flex:0 0 36px!important;border-radius:11px!important;font-size:18px!important}
+.dfv4-row .tx{min-width:0!important}
+.dfv4-row b{font-size:14.5px!important;line-height:1.25!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important}
+.dfv4-row small{font-size:12px!important;line-height:1.3!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important}
+.dfv4-row .val{font-size:13.5px!important}
+.dfv4-row .chev{font-size:19px!important}
+.dfv4-langpill{padding:3px!important}
+.dfv4-langpill button{font-size:13px!important;padding:5px 11px!important;min-height:30px!important}
+.dfv4-logout{min-height:48px!important;border-radius:15px!important;font-size:15.5px!important;padding:12px 14px!important}
+.dfv4-foot{font-size:11.5px!important;margin:10px 0 2px!important}
+@media(max-width:380px){.dfv4-drawer{width:min(90vw,340px)!important;padding:14px 12px 12px!important}.dfv4-row{padding:8px 10px!important}.dfv4-row .ic{width:34px!important;height:34px!important;flex-basis:34px!important}}
+</style>
+<style id="df-compact-menu-admin">
+/* admin sidebar categories */
+#dfcat-layout{grid-template-columns:134px minmax(0,1fr)!important}
+#dfcat-side{padding:10px 7px 12px!important}
+button.dfcat-sidebtn,.dfcat-sidebtn{gap:6px!important;padding:5px 7px!important;margin:1px 0!important;min-height:37px!important;border-radius:10px!important;font-size:12px!important;line-height:1.25!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important}
+.dfcat-sidebtn .ic{width:25px!important;height:25px!important;flex:0 0 25px!important;border-radius:8px!important;font-size:13.5px!important}
+#dfpromo{margin-top:10px!important;border-radius:12px!important;padding:10px 9px!important}
+#dfpromo .sc{font-size:23px!important}
+#dfpromo b{font-size:12px!important;margin-top:5px!important}
+#dfpromo small{font-size:10px!important}
+#dfV4AdminMenu{margin-top:10px!important;padding-top:9px!important}
+#dfV4AdminMenu .dfv4-logout{min-height:44px!important;font-size:14px!important;padding:10px 12px!important}
+/* admin dashboard folder menu */
+.dfcat-folders{gap:8px!important;margin:0 0 10px!important}
+button.dfcat-folder,.dfcat-folder{gap:5px!important;min-height:78px!important;padding:10px!important;border-radius:14px!important}
+.dfcat-folder .ic{width:33px!important;height:33px!important;flex:0 0 33px!important;border-radius:10px!important;font-size:17px!important;margin:0!important}
+.dfcat-folder .tx{width:100%!important;min-width:0!important}
+.dfcat-folder b{font-size:13px!important;line-height:1.3!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important}
+.dfcat-folder small{font-size:11px!important;line-height:1.35!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important}
+.dfcat-folder .cnt{font-size:11px!important;margin-top:3px!important;white-space:normal!important}
+.dfcat-folder .arr{right:9px!important;bottom:7px!important;font-size:13px!important}
+/* admin bottom nav */
+#dfcat-bottom{padding:4px 4px calc(4px + env(safe-area-inset-bottom))!important}
+button.dfcat-navbtn,.dfcat-navbtn{min-height:50px!important;font-size:10.5px!important;padding:4px 2px!important;border-radius:12px!important}
+.dfcat-navbtn .ic{font-size:18px!important;line-height:1.15!important}
+#dfcat-bottom #dfplus,#dfplus{flex:0 0 50px!important;width:50px!important;height:50px!important;min-height:50px!important;font-size:26px!important;margin:-14px 2px 0!important}
+@media(min-width:900px){
+ #dfcat-layout{grid-template-columns:202px minmax(0,1fr)!important}
+ #dfcat-side{padding:13px 10px!important}
+ button.dfcat-sidebtn,.dfcat-sidebtn{font-size:13px!important;padding:6px 8px!important;min-height:39px!important}
+ .dfcat-folders{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))!important}
+ button.dfcat-folder,.dfcat-folder{min-height:82px!important}
+}
+@media(max-width:380px){
+ #dfcat-layout{grid-template-columns:126px minmax(0,1fr)!important}
+ button.dfcat-sidebtn,.dfcat-sidebtn{font-size:11.5px!important;padding:5px 6px!important}
+ .dfcat-sidebtn .ic{width:23px!important;height:23px!important;flex-basis:23px!important;font-size:12.5px!important}
+ button.dfcat-folder,.dfcat-folder{min-height:74px!important;padding:9px!important}
+ .dfcat-folder b{font-size:12.5px!important}
+}
+</style>
 <!-- DF-BACK v1: visible back arrow + hardware/gesture back history for every inner page -->
 <style id="df-back-style">
 #dfBackBtn{position:fixed!important;left:12px!important;top:calc(12px + env(safe-area-inset-top))!important;width:42px!important;height:42px!important;min-height:42px!important;border-radius:50%!important;background:#fff!important;color:#14202e!important;border:1px solid rgba(20,32,46,.10)!important;box-shadow:0 4px 16px rgba(20,32,46,.25)!important;display:none;align-items:center;justify-content:center;z-index:950!important;padding:0!important;margin:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
-body.df-back-on header{padding-left:66px!important}
+/* No header padding shift when back appears: button overlays the logo slot,
+   title text starts after it, so nothing moves or clips on page switch. */
+header{box-sizing:border-box!important;max-width:100vw!important}
+header h1,header .logo,header .tag,header>div{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+.dfv-head .dfv-grow{min-width:0!important}
+.dfv-head h1,.dfv-head .sub{max-width:100%!important}
+body.dfv-on header{padding-right:18px!important}
+.dfcat-sec:not(.on){display:none!important}
+.dfcat-sec.on{display:block!important}
 #dfBackBtn.show{display:flex}
 #dfBackBtn:active{transform:scale(.94)}
 #dfBackBtn svg{width:22px;height:22px}
@@ -3532,7 +3733,7 @@ function restore(s){
  setTimeout(function(){window.scrollTo(0,s.scroll||0);restoring=false;updateBtn()},60);
 }
 function overlayEl(){
- var list=[['dfpicker'],['dfchat'],['dfUxSheet'],['dfUxDrawer'],['dfdrawer'],['dfmodal'],['dfnpanel'],['dfLocSheet']];
+ var list=[['dfpicker'],['dfchat'],['dfUxSheet'],['dfUxDrawer'],['dfdrawer'],['dfmodal'],['dfnpanel'],['dfLocSheet'],['dfV4Menu'],['df-maint']];
  for(var i=0;i<list.length;i++){var el=byId(list[i][0]);if(vis(el))return el}
  var panels=document.querySelectorAll('.dfpanel,.df-ux-sheet');
  for(var j=panels.length-1;j>=0;j--)if(vis(panels[j]))return panels[j];
@@ -3563,17 +3764,17 @@ btn.addEventListener('click',function(){
  if(dummy){history.back()}else{doBack()}
 });
 function updateBtn(){
- if(!document.body.contains(btn))document.body.appendChild(btn);
- var show=!loginVisible()&&!overlayEl()&&current&&(!current.root||stack.length>0);
- btn.classList.toggle('show',!!show);
- document.body.classList.toggle('df-back-on',!!show);
-}
+  if(!document.body.contains(btn))document.body.appendChild(btn);
+  var show=!loginVisible()&&!overlayEl()&&current&&!current.root;
+  if(btn.classList.contains('show')!==!!show)btn.classList.toggle('show',!!show);
+  if(document.body.classList.contains('df-back-on')!==!!show)document.body.classList.toggle('df-back-on',!!show);
+ }
 function doBack(){
  var ov=overlayEl();
  if(ov){closeOverlay(ov);lastOverlay=!!overlayEl();
-   if(stack.length||(current&&!current.root)||lastOverlay)ensureDummy();updateBtn();return}
+   if((current&&!current.root)||lastOverlay)ensureDummy();updateBtn();return}
  if(stack.length){var prev=stack.pop();restore(prev);
-   if(stack.length||(current&&!current.root))ensureDummy();return}
+   if(current&&!current.root)ensureDummy();return}
  if(current&&!current.root&&!loginVisible()){restore(rootSnap());return}
  updateBtn();
 }
@@ -3593,14 +3794,14 @@ function tick(){
  else if(s.k!==current.k){
   if(restoring){current=s}
   else{
-   var prev=current;prev.scroll=(prev.scroll!=null?prev.scroll:window.scrollY||0);
-   if(!prev.login&&!s.login&&!s.root||(!prev.login&&!s.login&&stack.length)){
-     if(!stack.length||stack[stack.length-1].k!==prev.k){stack.push(prev);if(stack.length>50)stack.shift()}
+    var prev=current;prev.scroll=(prev.scroll!=null?prev.scroll:window.scrollY||0);
+    if(s.login||s.root){stack=[]} /* home/dashboard/login: back history cleared, button hidden */
+    else if(!prev.login){
+      if(!stack.length||stack[stack.length-1].k!==prev.k){stack.push(prev);if(stack.length>50)stack.shift()}
+    }
+    current=s;
+    if(!s.root&&!s.login)ensureDummy();
    }
-   if(s.login)stack=[];
-   current=s;
-   if(!s.root||stack.length)ensureDummy();
-  }
  }else{
   current.scroll=window.scrollY||0;current.login=s.login;
  }
