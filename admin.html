@@ -199,7 +199,7 @@ header{padding-right:76px!important;box-sizing:border-box}header .logo,header h1
 <button id="dfbell" aria-label="নোটিফিকেশন" onclick="dfNotifOpen()">🔔<span class="bdg" id="dfnbdg"></span></button>
 <div id="dfnpanel" onclick="if(event.target===this)dfNotifClose()"><div id="dfnsheet">
 <h3>🔔 নোটিফিকেশন</h3><div style="color:#777;font-size:13.5px">অর্ডারের সব খবর এখানে আসবে</div>
-<div class="dfnrow"><button onclick="dfNotifEnable()">🔔 নোটিফিকেশন চালু করুন</button><button class="gray" onclick="dfNotifReadAll()">সব পড়া হয়েছে</button></div>
+<div class="dfnrow"><button onclick="dfNotifEnable()" style="background:#e8f7ee;color:#137333">🔔 নোটিফিকেশন ও সাউন্ড: সব সময় চালু</button><button class="gray" onclick="dfNotifReadAll()">সব পড়া হয়েছে</button></div>
 <div id="dfnlist"><p style="color:#888;margin-top:16px">লোড হচ্ছে…</p></div>
 </div></div>
 <script>
@@ -238,7 +238,7 @@ function poll(){if(document.hidden)return;
      new Notification(nw[0].title,{body:nw[0].body})}catch(e){}}}
   seen={};fresh.forEach(function(n){seen[n.id]=1});items=fresh;render()})
  .catch(function(){})}
-window.dfNotifOpen=function(){document.getElementById('dfnpanel').style.display='block';poll()};
+window.dfNotifOpen=function(){document.getElementById('dfnpanel').style.display='block';try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}poll()};
 window.dfNotifClose=function(){document.getElementById('dfnpanel').style.display='none'};
 window.dfNotifEnable=function(){ding();
  try{if('Notification' in window&&Notification.permission==='default')
