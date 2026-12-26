@@ -235,8 +235,8 @@ window.DF_USER=JSON.parse(localStorage.getItem('df_cust_user')||'null');
 window.DF_CTOKEN=localStorage.getItem('df_cust_token')||'';
 function dfSaveUser(j){DF_CTOKEN=j.token;DF_USER=j.user;localStorage.setItem('df_cust_token',DF_CTOKEN);localStorage.setItem('df_cust_user',JSON.stringify(DF_USER));
  localStorage.setItem('df_name',DF_USER.name||'');localStorage.setItem('df_phone',DF_USER.phone||'');if(DF_USER.address)localStorage.setItem('df_addr',DF_USER.address);dfAcctBtn()}
-function dfAcctBtn(){let b=document.getElementById('dfacct');if(!b){b=document.createElement('button');b.id='dfacct';b.style.cssText='position:absolute;right:14px;top:16px;background:rgba(255,255,255,.22)!important;box-shadow:none;padding:9px 15px!important;font-size:14px';b.onclick=dfAcct;document.querySelector('header').style.position='sticky';document.querySelector('header').appendChild(b)}
- b.textContent=DF_USER?('👤 '+DF_USER.name.split(' ')[0]):'👤 লগইন'}
+function dfAcctBtn(){let b=document.getElementById('dfacct');if(!b){b=document.createElement('button');b.id='dfacct';b.style.cssText='position:absolute;right:72px;top:18px;background:rgba(255,255,255,.22)!important;box-shadow:none;padding:9px 15px!important;font-size:14px';b.onclick=dfAcct;document.querySelector('header').style.position='sticky';document.querySelector('header').appendChild(b)}
+ b.textContent=DF_USER?('👤 '+DF_USER.name):'👤 লগইন';b.title=DF_USER?DF_USER.name:'লগইন'}
 function dfModal(html){let m=document.getElementById('dfmodal');if(!m){m=document.createElement('div');m.id='dfmodal';m.style.cssText='position:fixed;inset:0;background:rgba(10,25,40,.55);z-index:200;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(m)}
  m.innerHTML='<div style="background:#fff;width:min(100%,560px);max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:22px">'+html+'</div>';m.style.display='flex';m.onclick=e=>{if(e.target===m)m.style.display='none'}}
 function dfClose(){document.getElementById('dfmodal').style.display='none'}
@@ -299,9 +299,9 @@ async function dfOtpVerify(){const code=dfOtpCode();
   clearInterval(DF_OTP_T);dfSaveUser(j);if(window.dfRegisterPush)dfRegisterPush();dfClose();alert(j.message||('স্বাগতম '+DF_USER.name+' 🎉'));render();
  }catch(e){dfOtpMsg('❌ '+e.message,1)}}
 </script>
-<div id="dfauto">🔄 অটো রিফ্রেশ চালু</div><style>#dfauto{position:fixed;top:8px;right:8px;z-index:60;background:rgba(20,20,20,.72);color:#fff;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;pointer-events:none;font-family:system-ui,'Noto Sans Bengali',sans-serif}</style><script>window.dfMarkUpdated=function(){var e=document.getElementById('dfauto');if(e)e.textContent='🔄 অটো রিফ্রেশ চালু • শেষ আপডেট '+new Date().toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit',second:'2-digit'})};document.addEventListener('visibilitychange',function(){if(!document.hidden&&window.__dfResume)window.__dfResume()});window.addEventListener('focus',function(){if(window.__dfResume)window.__dfResume()});</script>
+<script>window.dfMarkUpdated=function(){};/* silent auto-refresh: no indicator */document.addEventListener('visibilitychange',function(){if(!document.hidden&&window.__dfResume)window.__dfResume()});window.addEventListener('focus',function(){if(window.__dfResume)window.__dfResume()});</script>
 <style>
-#dfbell{position:fixed;top:14px;right:14px;z-index:1001;width:48px;height:48px;border-radius:50%;border:none;background:rgba(255,255,255,.96);font-size:23px;box-shadow:0 4px 18px rgba(0,0,0,.28);cursor:pointer;padding:0}
+header{padding-right:76px!important;box-sizing:border-box}header .logo,header h1{max-width:calc(100vw - 150px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header .tag{max-width:calc(100vw - 110px)}#dfacct{right:72px!important;top:18px!important;z-index:1000;max-width:118px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:420px){header{padding-right:70px!important}header .logo{font-size:23px!important}#dfacct{right:68px!important;padding:8px 11px!important;font-size:13px!important;max-width:104px}}#dfbell{position:fixed;top:14px;right:14px;z-index:1001;width:48px;height:48px;border-radius:50%;border:none;background:rgba(255,255,255,.96);font-size:23px;box-shadow:0 4px 18px rgba(0,0,0,.28);cursor:pointer;padding:0}
 #dfbell .bdg{position:absolute;top:-3px;right:-3px;background:#f06400;color:#fff;font-size:12px;font-weight:800;min-width:21px;height:21px;line-height:21px;border-radius:11px;padding:0 5px;display:none}
 #dfnpanel{position:fixed;inset:0;z-index:1002;background:rgba(20,8,14,.55);display:none}
 #dfnsheet{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:18px 16px 28px;max-width:720px;margin:auto}
@@ -489,7 +489,38 @@ let DF_CARTS={};try{DF_CARTS=JSON.parse(localStorage.getItem('df_carts')||'{}')}
 let DF_ADDRS=[];try{DF_ADDRS=JSON.parse(localStorage.getItem('df_addresses')||'[]')}catch(e){}
 const DF_CATS=[['বাংলাদেশি','🍛'],['ফাস্ট ফুড','🍔'],['ভাত-তরকারি','🍚'],['নাস্তা','🫓'],['বিরিয়ানি','🥘'],['বার্গার','🍔'],['পিজ্জা','🍕'],['মিষ্টি','🍮'],['কাবাব','🍢'],['গ্রোসারি','🧺']];
 function dfEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function dfImg(o,cls){return o&&o.image?`<img src="${dfEsc(o.image)}" alt="">`:(o?(o.emoji||'🍽️'):'🍽️')}
+const DF_PHOTOS={"biryani": "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80", "biryani2": "https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=800&q=80", "burger": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80", "pizza": "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80", "rice": "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80", "curry": "https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd?auto=format&fit=crop&w=800&q=80", "chicken": "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=800&q=80", "bread": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80", "soup": "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80", "bowl": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80", "dessert": "https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=800&q=80", "sweet": "https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=800&q=80", "grocery": "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80", "veg": "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80", "fruit": "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=800&q=80", "milk": "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=800&q=80", "tea": "https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=800&q=80", "fries": "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80", "fried": "https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=800&q=80", "kebab": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80", "noodle": "https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=800&q=80", "fish": "https://images.unsplash.com/photo-1535399831218-d5bd36d1a6b3?auto=format&fit=crop&w=800&q=80", "beef": "https://images.unsplash.com/photo-1600891964092-4316c288032e?auto=format&fit=crop&w=800&q=80", "salad": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80", "indian": "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80", "pasta": "https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?auto=format&fit=crop&w=800&q=80", "plate": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80", "breakfast": "https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=800&q=80", "egg": "https://images.unsplash.com/photo-1506976785307-8732e854ad03?auto=format&fit=crop&w=800&q=80", "drink": "https://images.unsplash.com/photo-1581636625402-29b2a704ef13?auto=format&fit=crop&w=800&q=80"};
+function dfPhoto(o){if(o&&o.image)return o.image;const s=((o&&o.name)||'')+' '+((o&&o.cat)||'')+' '+((o&&o.cuisine)||'');
+ const has=(...ws)=>ws.some(w=>s.includes(w));
+ if(has('বিরিয়ানি','তেহারি','পোলাও','biryani'))return DF_PHOTOS.biryani;
+ if(has('বার্গার','burger'))return DF_PHOTOS.burger;
+ if(has('পিজ্জা','pizza'))return DF_PHOTOS.pizza;
+ if(has('পাস্তা','pasta'))return DF_PHOTOS.pasta;
+ if(has('চাউমিন','নুডল','noodle'))return DF_PHOTOS.noodle;
+ if(has('কাবাব','টিক্কা','শিক','kebab'))return DF_PHOTOS.kebab;
+ if(has('ফ্রাই','উইংস','গ্রিল'))return DF_PHOTOS.fried;
+ if(has('ইলিশ','মাছ','fish'))return DF_PHOTOS.fish;
+ if(has('গরুর','বিফ','beef'))return DF_PHOTOS.beef;
+ if(has('মুরগি','চিকেন','chicken'))return DF_PHOTOS.chicken;
+ if(has('খিচুড়ি','khichuri'))return DF_PHOTOS.bowl;
+ if(has('ভর্তা','bhorta'))return DF_PHOTOS.bowl;
+ if(has('ডাল','স্যুপ','soup'))return DF_PHOTOS.soup;
+ if(has('পরোটা','লুচি','নান','রুটি','paratha'))return DF_PHOTOS.bread;
+ if(has('নাস্তা','হালুয়া'))return DF_PHOTOS.breakfast;
+ if(has('রসগোল্লা','চমচম','জিলাপি','রসমালাই','দই','ফিরনি','মিষ্টি'))return DF_PHOTOS.sweet;
+ if(has('চা','tea'))return DF_PHOTOS.tea;
+ if(has('ড্রিংক','বোরহানি','রায়তা','drink'))return DF_PHOTOS.drink;
+ if(has('ডিম','egg'))return DF_PHOTOS.egg;
+ if(has('দুধ','milk'))return DF_PHOTOS.milk;
+ if(has('সবজি','vegetable'))return DF_PHOTOS.veg;
+ if(has('ফল','fruit'))return DF_PHOTOS.fruit;
+ if(has('চাল','গ্রোসারি','grocery'))return DF_PHOTOS.grocery;
+ if(has('ভাত','rice','বাংলাদেশি'))return DF_PHOTOS.rice;
+ if(has('তরকারি','curry','চাইনিজ'))return DF_PHOTOS.curry;
+ if(has('ফাস্ট ফুড'))return DF_PHOTOS.burger;
+ return DF_PHOTOS.plate}
+function dfImg(o){const em=(o&&o.emoji)||'🍽️';const src=dfPhoto(o);
+ return `<span class="df-photo"><span class="df-fb">${em}</span><img src="${dfEsc(src)}" alt="" loading="lazy" onerror="this.remove()"></span>`}
 function dfSaveCarts(){try{localStorage.setItem('df_carts',JSON.stringify(DF_CARTS))}catch(e){}}
 function dfSyncCart(){const rid=CUR?CUR.id:Object.keys(DF_CARTS)[0];CART=rid?(DF_CARTS[rid]||{}):{}}
 function dfCartSub(c){return Object.values(c||{}).reduce((a,i)=>a+i.price*i.qty,0)}
@@ -497,9 +528,10 @@ async function dfLoadHome(){try{const j=await api('/api/home');DF_BANNERS=j.bann
 dfLoadHome();setInterval(()=>{if(!document.hidden)dfLoadHome()},60000);
 setInterval(()=>{if(VIEW==='home'&&!document.hidden){const el=document.getElementById('dfbanners');if(el&&DF_BANNERS.length>1){DF_BIDX=(DF_BIDX+1)%DF_BANNERS.length;el.scrollTo({left:DF_BIDX*el.clientWidth*0.88,behavior:'smooth'});document.querySelectorAll('.df-dots span').forEach((d,i)=>d.classList.toggle('on',i===DF_BIDX))}}},4000);
 function dfSetFulfill(f){DF_FULFILL=f;localStorage.setItem('df_fulfill',f);render()}
+function dfDist(r){if(!LOC||r.lat==null||r.lng==null)return'';const R=6371,t=x=>x*Math.PI/180;const a=Math.sin(t(r.lat-LOC.lat)/2)**2+Math.cos(t(LOC.lat))*Math.cos(t(r.lat))*Math.sin(t(r.lng-LOC.lng)/2)**2;const d=2*R*Math.asin(Math.sqrt(a));return ' • 📍 '+d.toFixed(1)+' কিমি'}
 function dfRestCard(r){return `<div class="df-rest" onclick="openRest('${r.id}')"><div class="df-img">${dfImg(r)}${r.offer?`<span class="df-time">${dfEsc(r.offer)}</span>`:''}</div><div class="bd">
  <div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:17px">${dfEsc(r.name)} ${r.open?'':'🔒'}</b><span>⭐ <b>${r.rating}</b> (${r.ratingsCount||''})</span></div>
- <div class="meta">🕐 ${dfEsc(r.time)} • ${dfEsc(r.cuisine||r.cat)} • কমপক্ষে ৳${r.minOrder||50}</div>
+ <div class="meta">🕐 ${dfEsc(r.time)} • ${dfEsc(r.cuisine||r.cat)}${dfDist(r)} • কমপক্ষে ৳${r.minOrder||50}${r.hours?' • 🕐 '+dfEsc(r.hours):''}</div>
  <div class="meta">🛵 ${DF_FULFILL==='pickup'?'পিক-আপে ডেলিভারি ফি নেই':(r.fee?'৳'+r.fee:'ফ্রি')+' <span class="df-off">প্রথম অর্ডারে ফ্রি</span>'}</div>
  ${r.offer?`<span class="badge">🏷️ ${dfEsc(r.offer)}</span>`:''}</div></div>`}
 function dfDishCard(r,m){return `<div class="df-dish" onclick="openRest('${r.id}');setTimeout(()=>dfItemSheet('${m.id}'),60)"><div class="df-img">${dfImg(m)}<span class="df-time">${dfEsc(r.time)}</span></div><div class="bd">
@@ -524,7 +556,7 @@ function dfHomeHTML(grocery){
    <div class="df-tile" onclick="DF_OFFERS=!DF_OFFERS;render()"><span class="em">🏷️</span>অফার</div>
    <div class="df-tile" onclick="nav('grocery')"><span class="em">🧺</span>গ্রোসারি</div>
    <div class="df-tile" onclick="dfSetFulfill('delivery')"><span class="em">🛵</span>ডেলিভারি</div></div>`;
-  h+=`<div class="df-cats">${DF_CATS.map(c=>`<div class="df-cat ${CAT===c[0]?'on':''}" onclick="CAT=CAT==='${c[0]}'?'সব':'${c[0]}';render()"><div class="cir">${c[1]}</div>${c[0]}</div>`).join('')}</div>`;
+  h+=`<div class="df-cats">${DF_CATS.map(c=>`<div class="df-cat ${CAT===c[0]?'on':''}" onclick="CAT=CAT==='${c[0]}'?'সব':'${c[0]}';render()"><div class="cir">${dfImg({name:c[0],cat:c[0],emoji:c[1]})}</div>${c[0]}</div>`).join('')}</div>`;
  }
  const list=dfFiltered().filter(r=>grocery?r.cat==='গ্রোসারি':true);
  const dishes=[];RESTS.forEach(r=>(r.menu||[]).forEach(m=>{if(m.available!==false)dishes.push([r,m])}));
@@ -550,7 +582,7 @@ function dfHomeHTML(grocery){
 function dfSearchRender(inp){const el=document.getElementById('dfsearchres');if(!el)return;const q=DF_SEARCH.trim().toLowerCase();
  if(!q){el.innerHTML='';return}
  const hits=[];RESTS.forEach(r=>{(r.menu||[]).forEach(m=>{if(m.name.toLowerCase().includes(q))hits.push([r,m])})});
- el.innerHTML=`<div class="card">${hits.slice(0,8).map(x=>`<div class="row" onclick="openRest('${x[0].id}');setTimeout(()=>dfItemSheet('${x[1].id}'),60)" style="cursor:pointer">${x[1].emoji||'🍽️'} <b>${dfEsc(x[1].name)}</b> <span class="meta">${dfEsc(x[0].name)} • ৳${x[1].price}</span></div>`).join('')||'কিছু পাওয়া যায়নি'}<button class="gray" onclick="render()">সব ফলাফল দেখুন</button></div>`}
+ el.innerHTML=`<div class="card">${hits.slice(0,8).map(x=>`<div class="row" onclick="openRest('${x[0].id}');setTimeout(()=>dfItemSheet('${x[1].id}'),60)" style="cursor:pointer"><span class="thumb" style="width:44px!important;height:44px!important;display:inline-flex;vertical-align:middle">${dfImg(x[1])}</span> <b>${dfEsc(x[1].name)}</b> <span class="meta">${dfEsc(x[0].name)} • ৳${x[1].price}</span></div>`).join('')||'কিছু পাওয়া যায়নি'}<button class="gray" onclick="render()">সব ফলাফল দেখুন</button></div>`}
 function dfSortSheet(){dfModal(`<h2>⇅ সাজান</h2>
  ${[['','স্বাভাবিক'],['rating','⭐ রেটিং বেশি আগে'],['fee','🛵 ডেলিভারি ফি কম আগে'],['name','নাম অনুযায়ী']].map(o=>`<div class="df-acctrow" onclick="DF_SORT='${o[0]}';dfClose();render()">${DF_SORT===o[0]?'✅':'⚪'} ${o[1]}</div>`).join('')}`)}
 function dfMenuHTML(){
@@ -568,11 +600,11 @@ function dfMenuHTML(){
  <div style="text-align:center">⭐ <b>${r.rating}</b> <span class="meta">(${r.ratingsCount||''} রেটিং)</span></div>
  <div class="df-toggle"><button class="${DF_FULFILL==='delivery'?'on':''}" onclick="dfSetFulfill('delivery')">🛵 ডেলিভারি</button>
  <button class="${DF_FULFILL==='pickup'?'on':''}" onclick="dfSetFulfill('pickup')">🛍️ পিক-আপ <span class="df-off">ফি নেই</span></button></div>
- <div class="card"><b>${DF_FULFILL==='pickup'?'পিক-আপ':'ডেলিভারি'} ${dfEsc(r.time)}</b><div class="meta"><span class="df-off">প্রথম অর্ডারে ফ্রি ডেলিভারি</span> • কমপক্ষে অর্ডার ৳${r.minOrder||50} • ${dfEsc(r.cuisine||r.cat)}</div></div>
+ <div class="card"><b>${DF_FULFILL==='pickup'?'পিক-আপ':'ডেলিভারি'} ${dfEsc(r.time)}</b><div class="meta"><span class="df-off">প্রথম অর্ডারে ফ্রি ডেলিভারি</span> • কমপক্ষে অর্ডার ৳${r.minOrder||50} • ${dfEsc(r.cuisine||r.cat)}${dfDist(r)}${r.hours?' • 🕐 '+dfEsc(r.hours):''}${r.address?'<br>📍 '+dfEsc(r.address):''}${r.lat!=null?' <a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+r.lat+','+r.lng+'">ম্যাপে দেখুন</a>':''}</div></div>
  <div class="df-offercards">${(DF_VOUCHERS.length?DF_VOUCHERS:[{code:'DOORFAST50',desc:'প্রথম অর্ডারে ৫০% ছাড়'}]).map(v=>`<div class="df-ocard"><b>🏷️ ${dfEsc(v.code)}</b><div class="meta">${dfEsc(v.desc||'')}</div><button class="gray" onclick="DF_VCODE='${dfEsc(v.code)}';dfToast('ভাউচার কার্টে যোগ হবে: ${dfEsc(v.code)}')">ব্যবহার করুন</button></div>`).join('')}</div>
  <div class="df-search">🔍<input placeholder="মেনু খুঁজুন" value="${dfEsc(DF_MENU_Q)}" oninput="DF_MENU_Q=this.value;render();const i=document.querySelector('.df-search input');i.focus();i.setSelectionRange(i.value.length,i.value.length)"></div>
  <div class="df-tabs">${cats.map(c=>`<span class="df-tab ${DF_MENU_CAT===c?'on':''}" onclick="DF_MENU_CAT='${c}';render()">${c==='সব'?'জনপ্রিয়':dfEsc(c)}</span>`).join('')}</div>
- ${DF_MENU_CAT==='সব'&&pop.length?`<h2>🔥 জনপ্রিয়</h2><div class="meta">এখন সবচেয়ে বেশি অর্ডার হচ্ছে</div><div class="df-hscroll">${pop.map(m=>dfDishCard(r,m)).join('')}</div>`:''}
+ ${DF_MENU_CAT==='সব'&&pop.length?`<h2>🔥 জনপ্রিয়</h2><div class="meta">এখন সবচেয়ে বেশি অর্ডার হচ্ছে</div><div class="df-popgrid">${pop.map(m=>`<div class="df-pop" onclick="dfItemSheet('${m.id}')"><div class="df-img">${dfImg(m)}<span class="df-plus" onclick="event.stopPropagation();add('${m.id}',1)">+</span></div><div class="bd"><b>${dfEsc(m.name)}</b><div><span class="df-price">৳${m.price}</span>${m.oldPrice?`<span class="df-old">৳${m.oldPrice}</span>`:''}</div><div class="df-like">❤️ ${Math.round((r.rating||4.5)*20)}% &nbsp;⭐ ${r.rating}</div></div></div>`).join('')}</div>`:''}
  <h2>${DF_MENU_CAT==='সব'?'সব খাবার':dfEsc(DF_MENU_CAT)}</h2>${items.map(itemHTML).join('')||'<div class="card">খাবার পাওয়া যায়নি</div>'}`}
 function dfItemSheet(id){const m=CUR.menu.find(x=>x.id===id);if(!m)return;let q=(CART[id]&&CART[id].qty)||1;
  const others=CUR.menu.filter(x=>x.id!==id&&x.available!==false).slice(0,4);
@@ -582,7 +614,7 @@ function dfItemSheet(id){const m=CUR.menu.find(x=>x.id===id);if(!m)return;let q=
  <div><span class="df-price" style="font-size:20px">৳${m.price}</span>${m.oldPrice?`<span class="df-old">৳${m.oldPrice}</span>`:''} ${m.discount?`<span class="df-off">${m.discount}% ছাড়</span>`:''}</div>
  <p class="meta" style="font-size:15px">${dfEsc(m.desc||'')}</p>
  <b>একসাথে প্রায়ই কেনা হয়</b><div class="meta">অন্য কাস্টমাররা এগুলোও নিয়েছেন</div>
- ${others.map(o=>`<div class="row" style="display:flex;justify-content:space-between;align-items:center"><span>${o.emoji||'🍽️'} ${dfEsc(o.name)} <b>৳${o.price}</b></span><button class="gray" onclick="add('${o.id}',1);dfToast('কার্টে যোগ হয়েছে ✅')">+ যোগ</button></div>`).join('')}
+ ${others.map(o=>`<div class="row" style="display:flex;justify-content:space-between;align-items:center"><span><span class="thumb" style="width:40px!important;height:40px!important;display:inline-flex;vertical-align:middle">${dfImg(o)}</span> ${dfEsc(o.name)} <b>৳${o.price}</b></span><button class="gray" onclick="add('${o.id}',1);dfToast('কার্টে যোগ হয়েছে ✅')">+ যোগ</button></div>`).join('')}
  <div style="display:flex;gap:14px;align-items:center;margin-top:18px"><div class="qty"><button class="gray" id="dfqminus">−</button><b id="dfq" style="font-size:19px">${q}</b><button class="gray" id="dfqplus">+</button></div>
  <button class="df-bigbtn" style="flex:1" id="dfaddcart">কার্টে যোগ করুন • ৳${m.price*q}</button></div></div></div>`;
  el.querySelector('#dfqminus').onclick=()=>{q=Math.max(1,q-1);draw()};
@@ -699,7 +731,7 @@ render=function(notice=''){let h=notice?`<div class="notice">${notice}</div>`:''
  if(VIEW==='home')h+=dfHomeHTML(false);
  else if(VIEW==='grocery')h+=dfHomeHTML(true);
  else if(VIEW==='search'){h+=`<h2>🔍 খুঁজুন</h2><div class="df-search">🔍<input id="dfsq" placeholder="DoorFast-এ খুঁজুন" value="${dfEsc(DF_SEARCH)}" oninput="DF_SEARCH=this.value;dfSearchRender(this)"></div><div id="dfsearchres"></div>
-  <div class="df-cats">${DF_CATS.map(c=>`<div class="df-cat" onclick="CAT='${c[0]}';nav('home')"><div class="cir">${c[1]}</div>${c[0]}</div>`).join('')}</div>`;
+  <div class="df-cats">${DF_CATS.map(c=>`<div class="df-cat" onclick="CAT='${c[0]}';nav('home')"><div class="cir">${dfImg({name:c[0],cat:c[0],emoji:c[1]})}</div>${c[0]}</div>`).join('')}</div>`;
   setTimeout(()=>{const i=document.getElementById('dfsq');if(i){i.focus();dfSearchRender(i)}},60)}
  else if(VIEW==='menu'&&CUR)h+=dfMenuHTML();
  else if(VIEW==='cart')h+=dfCartHTML();
@@ -751,4 +783,60 @@ order=async function(){const btn=$('orderbtn');if(btn&&btn.disabled)return;
  if(!document.getElementById('dfcartbar')){const b=document.createElement('div');b.id='dfcartbar';document.body.appendChild(b)}
  dfSyncCart();if(RESTS.length)render()})();
 </script>
+
+<style>
+#dfbell{width:40px!important;height:40px!important;top:12px!important;right:12px!important;font-size:20px!important;overflow:visible!important}
+#dfbell .bdg{top:-4px!important;right:-4px!important;z-index:2}
+#dfacct{right:60px!important;top:14px!important;max-width:132px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+header{padding-right:64px!important;padding-bottom:34px!important}
+header .logo,header h1{max-width:calc(100vw - 215px)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .tag,header>div:last-child{max-width:calc(100vw - 120px)}
+#dflang{position:absolute;right:12px;bottom:8px;z-index:1000;background:rgba(255,255,255,.94)!important;color:#10243a!important;border:none;border-radius:999px;padding:4px 10px!important;font-size:12px!important;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.22);cursor:pointer;width:auto!important}
+@media(max-width:420px){header .logo{font-size:22px!important;max-width:calc(100vw - 205px)!important}#dfacct{max-width:108px!important;font-size:13px!important;padding:8px 10px!important}}
+</style>
+<script>
+(function(){
+ var lang=localStorage.getItem('df_lang')||'bn';
+ var D={"খাবার অর্ডার করুন, দরজায় পৌঁছে যাবে": "Order food, delivered to your door", "রেস্টুরেন্টের অর্ডার সামলান": "Manage restaurant orders", "ডেলিভারি সামলান": "Manage deliveries", "জোন, অর্ডার, রেস্টুরেন্ট ও রাইডার সামলান": "Manage zones, orders, restaurants and riders", "DoorFast এডমিন প্যানেল": "DoorFast Admin Panel", "এডমিন প্যানেল": "Admin Panel", "এডমিন লগইন": "Admin Login", "লোড হচ্ছে": "Loading", "পিক-আপ": "Pick-up", "অর্ডার": "Order", "কার্ট": "Cart", "নোটিফিকেশন": "Notifications", "গ্রোসারি": "Grocery", "ডেলিভারি": "Delivery", "নাম": "Name", "ঠিকানা": "Address", "ঠিকানা দিন": "Enter address", "এইমাত্র": "Just now", "মিনিট আগে": "min ago", "ঘণ্টা আগে": "hours ago", "দিন আগে": "days ago", "আবার কোড পাঠান": "Resend code", "সব পড়া হয়েছে": "Mark all read", "নোটিফিকেশন চালু করুন": "Enable notifications", "অর্ডারের সব খবর এখানে আসবে": "All order updates will appear here", "এখনো কোনো নোটিফিকেশন নেই": "No notifications yet", "নোটিফিকেশন চালু হয়েছে": "Notifications enabled", "নোটিফিকেশন চালু আছে": "Notifications are on", "অ্যাপের ভেতরে নোটিফিকেশন আসবে": "Notifications will appear in the app", "নোটিফিকেশন চালু হচ্ছে": "Enabling notifications", "অনুমতি দিন": "Please allow", "মোবাইল নম্বর": "Mobile number", "পাসওয়ার্ড": "Password", "পাসওয়ার্ড বদলান": "Change password", "পুরনো পাসওয়ার্ড": "Old password", "নতুন পাসওয়ার্ড": "New password", "লগইন করুন": "Log in", "লগইন": "Login", "লগআউট": "Log out", "লগআউট হয়েছে": "Logged out", "স্বাগতম": "Welcome", "আমার অর্ডার": "My orders", "আমার অ্যাকাউন্ট": "My account", "অ্যাকাউন্ট": "Account", "সেটিংস": "Settings", "সেভ করুন": "Save", "রিফ্রেশ": "Refresh", "বন্ধ": "Closed", "চালু": "On", "বাতিল": "Cancel", "মুছুন": "Delete", "বদলান": "Change", "ঠিক আছে": "OK", "আবার চেষ্টা": "Try again", "সার্ভার সমস্যা": "Server problem", "সার্ভারে যুক্ত হওয়া যায়নি": "Could not connect to server", "ইন্টারনেট দেখে আবার চেষ্টা করুন": "Check internet and try again", "সার্ভার ধীরে চলছে, আবার চেষ্টা করুন": "Server is slow, please try again", "সার্ভার ঠিকানা": "Server address", "আসল সার্ভারে ফিরুন": "Back to real server", "টেস্ট মোড চালু": "Test mode on", "টেস্ট মোড": "Test mode", "জোনের ভেতরে": "inside zone", "জোনের বাইরে": "outside zone", "জেদ্দা, সৌদি আরব": "Jeddah, Saudi Arabia", "জেদ্দা": "Jeddah", "সৌদি আরব": "Saudi Arabia", "শুধু ডেলিভারি জোনের ভেতরে অর্ডার করা যাবে": "Orders only inside the delivery zone", "লোকেশন পাওয়া যাচ্ছে না": "Location not found", "আমার লোকেশন নিন": "Use my location", "লোকেশন দিন": "Set location", "লোকেশন বদলান": "Change location", "লোকেশন": "Location", "লাইভ লোকেশন চালু আছে": "Live location is on", "লাইভ লোকেশন বন্ধ করুন": "Turn off live location", "লাইভ লোকেশন বন্ধ আছে": "Live location is off", "আমার লাইভ লোকেশন দিন": "Share my live location", "আমার লাইভ লোকেশন": "My live location", "লাইভ লোকেশন": "Live location", "রাইডারের লোকেশন এখনো পাওয়া যায়নি": "Rider location not available yet", "কাস্টমারের লাইভ লোকেশন": "Customer live location", "রাইডারের লাইভ লোকেশন": "Rider live location", "কাস্টমার": "Customer", "রাইডার": "Rider", "রেস্টুরেন্ট": "Restaurant", "প্রথম অর্ডারে ৫০% ছাড়": "50% off first order", "প্রথম অর্ডারে ফ্রি ডেলিভারি": "Free delivery on first order", "প্রথম অর্ডারে ফ্রি": "Free on first order", "ফ্রি": "Free", "ছাড়": "off", "ফি নেই": "No fee", "জনপ্রিয়": "Popular", "বিরিয়ানি": "Biryani", "বাংলাদেশি": "Bangladeshi", "ফাস্ট ফুড": "Fast Food", "ভাত-তরকারি": "Rice & Curry", "নাস্তা": "Snacks", "বার্গার": "Burger", "পিজ্জা": "Pizza", "মিষ্টি": "Dessert", "কাবাব": "Kebab", "অফার": "Offers", "সাজান": "Sort", "খুঁজুন": "Search", "এ খুঁজুন": "Search DoorFast", "কিছু পাওয়া যায়নি": "Nothing found", "কার্টে যোগ হয়েছে": "Added to cart", "কার্টে যোগ করুন": "Add to cart", "কার্ট খালি": "Cart is empty", "কার্ট দেখুন": "View cart", "সব কার্ট": "All carts", "কোনো কার্ট নেই": "No carts", "টি খাবার": "items", "খাবার": "Food", "সাবটোটাল": "Subtotal", "যোগ করুন": "Add", "আরও খাবার যোগ করুন": "Add more items", "পেমেন্ট ও ঠিকানা দেখুন": "Review payment and address", "ক্যাশ অন ডেলিভারি": "Cash on delivery", "চেকআউট": "Checkout", "স্ট্যান্ডার্ড ডেলিভারি": "Standard delivery", "ডেলিভারি ফি": "Delivery fee", "প্ল্যাটফর্ম ফি": "Platform fee", "ভ্যাট": "VAT", "ভাউচার ছাড়": "Voucher discount", "ভাউচার কোড": "Voucher code", "ভাউচার": "Voucher", "কাটলারি দেওয়া হবে": "Cutlery included", "কাটলারি লাগবে না": "No cutlery needed", "কাটলারি": "Cutlery", "ধন্যবাদ": "Thank you", "সর্বমোট (ফি ও ট্যাক্সসহ)": "Total (incl. fees & tax)", "সর্বমোট": "Total", "মোট": "Total", "কমপক্ষে অর্ডার": "Minimum order", "কমপক্ষে": "Minimum", "পিক-আপে ডেলিভারি ফি নেই": "No delivery fee for pick-up", "রেস্টুরেন্ট থেকে নিজে সংগ্রহ করবেন": "Collect it yourself from the restaurant", "রেস্টুরেন্ট এখন বন্ধ আছে": "Restaurant is closed now", "দ্রুত পছন্দ": "Quick picks", "সেরা ডিল": "Best deals", "পর্যন্ত ছাড়ের খাবার": "off dishes", "জনপ্রিয় ব্র্যান্ড": "Popular brands", "নতুন কিছু চেষ্টা করুন": "Try something new", "জনপ্রিয় রেস্টুরেন্ট": "Popular restaurants", "রেটিং বেশি আগে": "Highest rated first", "ডেলিভারি ফি কম আগে": "Lowest delivery fee first", "নাম অনুযায়ী": "By name", "স্বাভাবিক": "Default", "মেনু খুঁজুন": "Search menu", "এখন সবচেয়ে বেশি অর্ডার হচ্ছে": "Most ordered right now", "সব খাবার": "All food", "খাবার পাওয়া যায়নি": "No food found", "একসাথে প্রায়ই কেনা হয়": "Frequently bought together", "অন্য কাস্টমাররা এগুলোও নিয়েছেন": "Other customers also ordered these", "মেনু": "Menu", "হোম": "Home", "সাইন আপ / লগইন করুন": "Sign up / Log in", "সুবিধা": "Perks", "বন্ধুদের আমন্ত্রণ জানান": "Invite friends", "সাধারণ": "General", "আমার ঠিকানা": "My addresses", "সাহায্য কেন্দ্র": "Help center", "পার্টনার হোন": "Become a partner", "ব্যবসার জন্য": "For business", "শর্ত ও নীতি": "Terms & policies", "প্রোফাইল / পাসওয়ার্ড": "Profile / Password", "সংস্করণ": "Version", "দেশ: সৌদি আরব": "Country: Saudi Arabia", "আমার বর্তমান লোকেশন ব্যবহার করুন": "Use my current location", "বেছে নেওয়া লোকেশন": "Selected location", "নতুন ঠিকানা যোগ করুন": "Add new address", "ম্যাপে পিন বসান": "Pin on map", "ম্যাপ সরিয়ে পিনটা আপনার জায়গায় রাখুন": "Move the map to place the pin at your location", "রাইডার এই পিনের লোকেশনেই ডেলিভারি দেবে": "The rider will deliver to this pinned location", "ঠিকানার নাম": "Address label", "বাসা / অফিস": "Home / Office", "রাস্তা, এলাকা, জেদ্দা": "Road, area, Jeddah", "ফ্লোর / ফ্ল্যাট (ঐচ্ছিক)": "Floor / Flat (optional)", "নোট (ঐচ্ছিক)": "Note (optional)", "গেটের সামনে কল দিবেন": "Call at the gate", "ঠিকানা সেভ করুন": "Save address", "সেভ করা ঠিকানা": "Saved address", "ঠিকানা বসানো হয়েছে": "Address set", "বাসা": "Home", "ঠিকানা লিখুন": "Write address", "এই খাবার এখন নেই": "This item is unavailable", "আগে লোকেশন দিন": "Set location first", "অর্ডার করুন": "Place order", "আপনার নাম দিন": "Enter your name", "সঠিক মোবাইল নম্বর দিন": "Enter a correct mobile number", "অর্ডার পাঠানো হচ্ছে": "Sending order", "অর্ডার সফল! অর্ডার নম্বর": "Order successful! Order number", "কোনো অর্ডার নেই": "No orders", "এখনো অর্ডার নেই": "No orders yet", "নতুন অর্ডার এসেছে!": "New order arrived!", "অর্ডার সাউন্ড চালু করুন": "Enable order sound", "অর্ডার সাউন্ড চালু আছে": "Order sound is on", "অর্ডার সাউন্ড": "Order sound", "সাউন্ড বন্ধ করুন": "Turn sound off", "টেস্ট শুনুন": "Test sound", "নতুন অর্ডার এলে জোরে সাউন্ড বাজবে আর ফোন কাঁপবে": "Loud sound and vibration on new orders", "কোড পাঠান": "Send code", "যাচাই করে লগইন করুন": "Verify & log in", "কোডটি দিন": "Enter the code", "৬ সংখ্যার": "6-digit", "কোডের মেয়াদ বাকি": "Code expires in", "কোডের মেয়াদ শেষ": "Code expired", "সেকেন্ড": "seconds", "৫ মিনিটের মধ্যে ব্যবহার করুন": "Use within 5 minutes", "দিয়ে লগইন": "login", "আপনার তথ্য": "Your information", "প্রোফাইল সেভ করুন": "Save profile", "লগইন / অ্যাকাউন্ট খুলুন": "Log in / Create account", "অ্যাকাউন্ট থাকলে অর্ডার ও ঠিকানা সেভ থাকবে": "Orders and address stay saved with an account", "অ্যাকাউন্ট ছাড়াও অর্ডার করা যাবে": "You can order without an account", "নতুন অ্যাকাউন্ট খুলুন": "Create new account", "নতুন অ্যাকাউন্টের জন্য": "for new account", "ঐচ্ছিক": "optional", "অ্যাকাউন্ট তৈরি হয়েছে": "Account created", "মোবাইল নম্বর ঐচ্ছিক": "Mobile number optional", "আজকের বিক্রি (পৌঁছানো অর্ডার)": "Today's sales (delivered orders)", "রেস্টুরেন্ট বন্ধ করুন": "Close restaurant", "রেস্টুরেন্ট খুলুন": "Open restaurant", "গ্রহণ করুন": "Accept", "তৈরি শুরু": "Start preparing", "তৈরি": "Ready", "রাইডার ডাকুন": "Call rider", "আমার মেনু": "My menu", "নতুন খাবার যোগ করুন": "Add new food", "খাবারের নাম": "Food name", "ক্যাটাগরি": "Category", "বিবরণ": "Description", "খাবার যোগ করুন": "Add food", "এডিট": "Edit", "কাস্টমার এখনই দেখতে পাবে": "Customers will see it now", "এই খাবারটা মুছে ফেলবেন?": "Delete this food?", "দাম": "Price", "ইমোজি": "Emoji", "বন্ধ করুন": "Turn off", "চালু করুন": "Turn on", "আবার লগইন করুন": "Please log in again", "লোকেশন পাঠান": "Send location", "কাস্টমার ম্যাপে দেখতে পাচ্ছে": "Customer can see you on the map", "ডেলিভারি নিলে নিজে নিজে চালু হবে": "Starts automatically on delivery", "লোকেশন খোঁজা হচ্ছে": "Finding location", "লোকেশন পাঠানো হয়েছে": "Location sent", "এখনো পাঠানো হয়নি": "Not sent yet", "শেষ পাঠানো": "Last sent", "কাস্টমারের লাইভ লোকেশন খুলুন": "Open customer live location", "কাস্টমারের কাছে যান": "Go to customer", "ম্যাপে দেখুন": "View on map", "কাস্টমার এখানে": "Customer here", "আপনি এখানে": "You are here", "রাইডার আসছে": "Rider is coming", "নিয়োগ হয়নি": "Not assigned yet", "এখনো নিয়োগ হয়নি": "Not assigned yet", "জোন": "Zone", "যোগ করে": "add", "চালু/বন্ধ": "on/off", "সব": "All", "আপনার": "Your", "পাঠানো হয়েছে": "sent", "দেখুন": "View", "মিনিট": "min", "কিমি": "km", "টি": "items", "কোড": "Code", "ব্যবহার করুন": "Use", "খাবার দেখুন": "View food", "ফিরে যান": "Go back", "অর্ডারের লোকেশন": "Order location", "লোকেশন দেওয়া হয়নি": "Location not given", "এখন নেই": "Unavailable now"};
+ var keys=Object.keys(D).sort(function(a,b){return b.length-a.length});
+ var digits={'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+ function tr(s){if(!s||lang!=='en')return s;var out=s;for(var i=0;i<keys.length;i++){if(out.indexOf(keys[i])>-1)out=out.split(keys[i]).join(D[keys[i]])}
+  out=out.replace(/[০-৯]/g,function(c){return digits[c]});return out}
+ function walk(root){if(lang!=='en'||!root)return;
+  var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
+   var p=n.parentElement;if(!p||/SCRIPT|STYLE|TEXTAREA/.test(p.tagName)||p.id==='dflang')return NodeFilter.FILTER_REJECT;
+   return /[\u0980-\u09FF]/.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
+  var nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+  nodes.forEach(function(n){var v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v});
+  if(root.querySelectorAll)root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(function(e){
+   ['placeholder','title','aria-label'].forEach(function(a){if(e.getAttribute(a))e.setAttribute(a,tr(e.getAttribute(a)))})});
+ }
+ function addBtn(){var h=document.querySelector('header');if(!h||document.getElementById('dflang'))return;
+  if(getComputedStyle(h).position==='static')h.style.position='relative';
+  var b=document.createElement('button');b.id='dflang';b.type='button';
+  b.textContent=lang==='en'?'বাংলা':'English';b.title='Language / ভাষা';
+  b.onclick=function(){localStorage.setItem('df_lang',lang==='en'?'bn':'en');location.reload()};
+  h.appendChild(b)}
+ document.documentElement.lang=lang==='en'?'en':'bn';
+ addBtn();walk(document.body);
+ if(lang==='en'){var busy=false;new MutationObserver(function(ms){if(busy)return;busy=true;
+   setTimeout(function(){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1)walk(n);else if(n.nodeType===3&&n.parentElement)walk(n.parentElement)})});busy=false},30);
+  }).observe(document.body,{childList:true,subtree:true})}
+ window.dfLang=lang;window.dfTr=tr;
+})();
+</script>
+
+<style>
+.df-photo{position:absolute;inset:0;display:block;overflow:hidden;background:linear-gradient(145deg,#fff4ec,#ffedd5)}
+.df-photo img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
+.df-photo .df-fb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.df-img,.df-item .im,.df-cover,.df-brand .cir,.df-cat .cir,.thumb{position:relative;overflow:hidden}
+.df-cat .cir .df-photo{border-radius:50%}
+.df-brand .cir .df-photo{border-radius:22px}
+.df-popgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.df-pop{background:#fff;border-radius:20px;overflow:hidden;box-shadow:var(--sh);cursor:pointer}
+.df-pop .df-img{height:132px}
+.df-pop .bd{padding:11px 13px}
+.df-like{color:#e11d48;font-weight:800;font-size:13px}
+</style>
 </body></html>
