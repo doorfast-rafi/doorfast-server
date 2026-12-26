@@ -970,7 +970,7 @@ const handler=async(req,res)=>{
       const wallet={day:wstat(1),week:wstat(7),month:wstat(30),stats,
         payouts:del.slice(0,30).map(o=>({id:o.id,at:o.createdAt,fee:o.riderCharge||o.deliveryFee,total:o.total,paymentMethod:payMethod(o),paymentStatus:payStatus(o),cashCollect:payMethod(o)==='cash'?o.total:0,km:o.chargeKm?o.chargeKm.total:null}))};
       return send(res,200,{available:avail,mine:mineRaw.map(o=>pubOrder(o,{role:'rider',id:s.id})),earningsToday:earn,
-        rider:{id:me.id,name:me.name,phone:me.phone||'',email:me.email||'',online,sessions:me.sessions||[],zoneId:me.zoneId||null,zoneName:(data.zones.find(z=>z.id===me.zoneId)||{}).name||'সব জোন'},wallet})}
+        rider:{id:me.id,name:me.name,phone:me.phone||'',email:me.email||'',rating:me.rating||null,online,sessions:me.sessions||[],zoneId:me.zoneId||null,zoneName:(data.zones.find(z=>z.id===me.zoneId)||{}).name||'সব জোন'},wallet})}
     let m=p.match(/^\/api\/rider\/orders\/(.+)\/(accept|pickup|delivered|decline)$/);
     if(m&&req.method==='POST'){const o=data.orders.find(x=>x.id===m[1]);if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
       if(m[2]==='decline'){if(o.offerRiderId!==s.id)return send(res,400,{ok:false,message:'এই অফার আপনার নয়'});
