@@ -1555,4 +1555,163 @@ new MutationObserver(tick).observe(document.body,{childList:true,subtree:true});
 setInterval(tick,2500);
 })();
 </script>
+<!-- DF-ADMIN-OTP v1 : admin Gmail OTP login + logout + session expiry + admin Gmail in settings -->
+<style id="df-admin-otp-style">
+#dfaotp{border:1.5px solid #fed7aa;background:linear-gradient(180deg,#fff7ed,#fff);border-radius:16px;padding:14px;margin:10px 0;text-align:left}
+#dfaotp h4{margin:0 0 4px;color:#10243a;font-size:16px}
+#dfaotp small{color:#475569;line-height:1.6}
+#dfaotp input{width:100%;box-sizing:border-box;margin:6px 0}
+#dfaotp-code{font-size:22px!important;letter-spacing:8px;text-align:center;font-weight:800}
+#dfaotp-msg{margin-top:8px;line-height:1.6;font-weight:600}
+.dfaotp-sep{display:flex;align-items:center;gap:10px;color:#64748b;margin:14px 0 4px;font-size:13px}
+.dfaotp-sep:before,.dfaotp-sep:after{content:"";flex:1;border-top:1px solid #e2e8f0}
+#dfadminsec .row{line-height:1.8}
+#dfadminsec input{width:100%;box-sizing:border-box;margin:5px 0}
+#dfa-logout-big{background:#b42318!important;color:#fff!important;width:100%;margin-top:10px}
+</style>
+<script>
+(function(){
+'use strict';
+var EN=localStorage.getItem('df_lang')==='en';
+function L(bn,en){return EN?en:bn}
+function el(id){return document.getElementById(id)}
+var sentEmail='',expTimer=null,resendTimer=null,expLeft=0,resendLeft=0;
+function msg(t,ok){var m=el('dfaotp-msg');if(m){m.textContent=t;m.style.color=ok?'#067647':'#b42318'}}
+async function post(path,b,tok){
+ var r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','x-token':tok||localStorage.getItem('df_admin_token')||''},body:JSON.stringify(b||{})});
+ var j=await r.json().catch(function(){return{}});
+ if(!r.ok)throw new Error(j.message||L('সমস্যা হয়েছে','Something went wrong'));
+ return j}
+function tickText(){
+ var t=el('dfaotp-timer');if(!t)return;
+ if(expLeft>0){var m=Math.floor(expLeft/60),s=expLeft%60;t.textContent='⏳ '+L('কোডের মেয়াদ বাকি ','Code expires in ')+m+':'+(s<10?'0':'')+s}
+ else t.textContent='';
+ var rb=el('dfaotp-resend');
+ if(rb){rb.disabled=resendLeft>0;rb.textContent=resendLeft>0?('🔄 '+L('আবার কোড পাঠান','Resend code')+' ('+resendLeft+'s)'):('🔄 '+L('আবার কোড পাঠান','Resend code'))}}
+function startTimers(expiresIn,resendIn){
+ expLeft=expiresIn||300;resendLeft=resendIn||60;tickText();
+ clearInterval(expTimer);clearInterval(resendTimer);
+ expTimer=setInterval(function(){if(expLeft>0)expLeft--;tickText();if(expLeft<=0){clearInterval(expTimer);msg(L('OTP কোডের সময় শেষ। আবার কোড পাঠান।','OTP expired. Send a new code.'))}},1000);
+ resendTimer=setInterval(function(){if(resendLeft>0)resendLeft--;tickText();if(resendLeft<=0)clearInterval(resendTimer)},1000)}
+window.dfAdminOtpSend=async function(){
+ var email=(el('dfaotp-email').value||'').trim().toLowerCase();
+ msg(L('OTP পাঠানো হচ্ছে…','Sending OTP…'),true);
+ try{
+  var j=await post('/api/otp/email/send',{role:'admin',email:email},'');
+  sentEmail=email;
+  el('dfaotp-step2').style.display='block';
+  msg((j.testMode?('🧪 '+L('টেস্ট মোড — কোড: ','Test mode — code: ')+j.devCode):('📧 '+L('OTP পাঠানো হয়েছে ','OTP sent to ')+(j.emailMasked||email)+L(' — Gmail ইনবক্স (না পেলে Spam) দেখুন।',' — check Gmail inbox (or Spam).'))),true);
+  startTimers(j.expiresIn,j.resendIn);
+  setTimeout(function(){var c=el('dfaotp-code');if(c)c.focus()},80);
+ }catch(e){msg('❌ '+e.message)}};
+window.dfAdminOtpVerify=async function(){
+ var code=(el('dfaotp-code').value||'').replace(/[^0-9]/g,'');
+ if(code.length!==6)return msg(L('৬ সংখ্যার OTP কোডটি দিন','Enter the 6-digit OTP code'));
+ msg(L('যাচাই হচ্ছে…','Verifying…'),true);
+ try{
+  var j=await post('/api/otp/email/verify',{role:'admin',email:sentEmail,code:code},'');
+  localStorage.setItem('df_admin_token',j.token);
+  if(j.expiresAt)localStorage.setItem('df_admin_expires',j.expiresAt);
+  msg('✅ '+L('লগইন হয়েছে!','Logged in!'),true);
+  setTimeout(function(){location.reload()},350);
+ }catch(e){msg('❌ '+e.message)}};
+window.logout=async function(){
+ var tok=localStorage.getItem('df_admin_token')||'';
+ try{if(tok)await post('/api/admin/logout',{},tok)}catch(e){}
+ localStorage.removeItem('df_admin_token');localStorage.removeItem('df_admin_expires');
+ location.reload()};
+window.dfAdminChangeEmail=async function(){
+ var email=(el('dfa-newemail').value||'').trim().toLowerCase();
+ var pw=el('dfa-curpass').value||'';
+ var m=el('dfa-secmsg');
+ try{
+  var j=await post('/api/admin/email',{email:email,password:pw});
+  localStorage.setItem('df_admin_token',j.token);
+  if(j.expiresAt)localStorage.setItem('df_admin_expires',j.expiresAt);
+  if(m){m.textContent='✅ '+j.message;m.style.color='#067647'}
+  var cur=el('dfa-curemail');if(cur)cur.textContent=email;
+  el('dfa-curpass').value='';
+ }catch(e){if(m){m.textContent='❌ '+e.message;m.style.color='#b42318'}}};
+var _changePin=window.changePin;
+window.changePin=async function(){
+ try{var j=await post('/api/admin/pin',{pin:el('newpin').value});
+  if(j.token)localStorage.setItem('df_admin_token',j.token);
+  alert(j.message||L('PIN বদলানো হয়েছে ✅','PIN changed ✅'));location.reload();
+ }catch(e){alert('❌ '+e.message)}};
+function buildLogin(){
+ var login=el('login');if(!login||el('dfaotp'))return;
+ var h=login.querySelector('h3');
+ var d=document.createElement('div');d.id='dfaotp';
+ d.innerHTML='<h4>📧 '+L('Gmail OTP দিয়ে লগইন (ভেরিফিকেশন চালু)','Login with Gmail OTP (verification on)')+'</h4>'
+  +'<small>'+L('এডমিন Gmail-এ ৬ সংখ্যার OTP কোড যাবে। কোডের মেয়াদ ৫ মিনিট।','A 6-digit OTP will be sent to the admin Gmail. Valid for 5 minutes.')+'</small>'
+  +'<input id="dfaotp-email" type="email" autocomplete="email" placeholder="aloramolghor@gmail.com" value="aloramolghor@gmail.com">'
+  +'<button type="button" id="dfaotp-send" style="width:100%">📧 '+L('Gmail-এ OTP পাঠান','Send OTP to Gmail')+'</button>'
+  +'<div id="dfaotp-step2" style="display:none">'
+  +'<input id="dfaotp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------">'
+  +'<button type="button" id="dfaotp-verify" style="width:100%">✅ '+L('OTP যাচাই করে লগইন করুন','Verify OTP & log in')+'</button>'
+  +'<div id="dfaotp-timer" style="text-align:center;margin-top:6px;color:#475569"></div>'
+  +'<button type="button" class="gray" id="dfaotp-resend" style="width:100%">🔄 '+L('আবার কোড পাঠান','Resend code')+'</button></div>'
+  +'<div id="dfaotp-msg"></div>';
+ if(h&&h.nextSibling)login.insertBefore(d,h.nextSibling);else login.appendChild(d);
+ var sep=document.createElement('div');sep.className='dfaotp-sep';
+ sep.textContent=L('অথবা পাসওয়ার্ড দিয়ে লগইন','Or log in with password');
+ d.parentNode.insertBefore(sep,d.nextSibling);
+ el('dfaotp-send').onclick=window.dfAdminOtpSend;
+ el('dfaotp-resend').onclick=window.dfAdminOtpSend;
+ el('dfaotp-verify').onclick=window.dfAdminOtpVerify;
+ el('dfaotp-code').addEventListener('keydown',function(e){if(e.key==='Enter')window.dfAdminOtpVerify()});
+ el('dfaotp-email').addEventListener('keydown',function(e){if(e.key==='Enter')window.dfAdminOtpSend()});
+ fetch('/api/otp/status').then(function(r){return r.json()}).then(function(j){
+  if(j&&j.adminEmailMasked&&!j.emailConfigured)msg('🧪 '+L('টেস্ট মোড: ইমেইল সার্ভিস নেই, কোড এখানেই দেখানো হবে।','Test mode: no email service, code will be shown here.'),true);
+ }).catch(function(){});
+}
+function buildSettings(){
+ var panel=el('panel');if(!panel)return;
+ var card=el('dfadminsec');
+ if(!card){
+  card=document.createElement('div');card.className='card';card.id='dfadminsec';
+  card.innerHTML='<h3>🔐 '+L('এডমিন লগইন ও ভেরিফিকেশন','Admin login & verification')+'</h3>'
+   +'<div class="row">📧 '+L('এডমিন Gmail (OTP এখানে যাবে):','Admin Gmail (OTP goes here):')+' <b id="dfa-curemail">aloramolghor@gmail.com</b><br>'
+   +'<small id="dfa-sessinfo"></small></div>'
+   +'<div class="row"><b>'+L('এডমিন Gmail বদলান','Change admin Gmail')+'</b>'
+   +'<input id="dfa-newemail" type="email" autocomplete="email" placeholder="'+L('নতুন Gmail','New Gmail')+'">'
+   +'<input id="dfa-curpass" type="password" autocomplete="current-password" placeholder="'+L('বর্তমান পাসওয়ার্ড / PIN','Current password / PIN')+'">'
+   +'<button type="button" id="dfa-saveemail" style="width:100%">💾 '+L('Gmail সেভ করুন','Save Gmail')+'</button>'
+   +'<div id="dfa-secmsg" style="margin-top:8px;line-height:1.6;font-weight:600"></div></div>'
+   +'<button type="button" id="dfa-logout-big">🚪 '+L('লগআউট করুন','Log out')+'</button>';
+  panel.appendChild(card);
+  el('dfa-saveemail').onclick=window.dfAdminChangeEmail;
+  el('dfa-logout-big').onclick=function(){window.logout()};
+ }
+ var sec=document.querySelector('#dfcat-sec-settings .dfcat-body');
+ if(sec&&card.parentNode!==sec)sec.appendChild(card);
+ try{
+  var D=(typeof DATA!=='undefined'&&DATA)||null;
+  if(D&&D.admin){
+   var cur=el('dfa-curemail');if(cur&&D.admin.email)cur.textContent=D.admin.email;
+   var si=el('dfa-sessinfo');
+   if(si)si.textContent=L('লগইন: ','Logged in via ')+(D.admin.method==='gmail-otp'?'Gmail OTP ✅':D.admin.method||'password')
+    +(D.admin.expiresAt?(' • '+L('সেশন শেষ হবে ','Session ends ')+new Date(D.admin.expiresAt).toLocaleString()):'')
+    +' • '+L('সেশন মেয়াদ ১২ ঘণ্টা','12-hour session');
+  }
+ }catch(e){}
+}
+function checkExpiry(){
+ var tok=localStorage.getItem('df_admin_token');if(!tok)return;
+ var exp=0;
+ try{var pay=JSON.parse(atob(tok.split('.')[0].replace(/-/g,'+').replace(/_/g,'/')));exp=pay.exp||0}catch(e){}
+ if(exp&&Date.now()>exp){
+  localStorage.removeItem('df_admin_token');localStorage.removeItem('df_admin_expires');
+  alert(L('সেশনের মেয়াদ শেষ। আবার লগইন করুন।','Session expired. Please log in again.'));
+  location.reload();
+ }
+}
+function tick(){try{buildLogin();buildSettings();checkExpiry()}catch(e){}}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
+new MutationObserver(function(){clearTimeout(window._dfaotpT);window._dfaotpT=setTimeout(tick,120)})
+ .observe(document.body,{childList:true,subtree:true});
+setInterval(tick,3000);
+})();
+</script>
+<!-- /DF-ADMIN-OTP -->
 </body></html>
