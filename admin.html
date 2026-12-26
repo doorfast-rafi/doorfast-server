@@ -693,4 +693,340 @@ setInterval(dash,30000);
 })();
 </script>
 <!-- /DF-UX-POLISH -->
+<!-- DF-CONTROL v1 : admin design + control center, live apply -->
+<style>
+#df-announce{background:var(--ink);color:#fff;text-align:center;padding:8px 14px;font-weight:700;font-size:14px}
+#df-versionbar{background:#fff7ed;border-bottom:2px solid var(--df);color:#7c2d12;text-align:center;padding:9px 14px;font-weight:700}
+#df-versionbar a{color:var(--df);font-weight:900}
+#df-maint{position:fixed;inset:0;background:rgba(16,36,58,.96);color:#fff;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;gap:12px}
+#df-maint .big{font-size:54px}#df-maint h2{margin:0;font-size:26px}#df-maint p{max-width:420px;line-height:1.6;opacity:.92}
+body.df-header-light header{background:#fff!important;color:var(--ink)!important;box-shadow:0 2px 14px rgba(20,38,60,.10)}
+body.df-header-light header .logo,body.df-header-light header .tag,body.df-header-light header h1{color:var(--ink)!important}
+body.df-banner-full .df-banner{border-radius:0!important;min-width:100%!important}
+body.df-banner-minimal .df-banner{border-radius:8px!important;box-shadow:none!important;opacity:.96}
+button,.btn,.df-chip,.df-tile{border-radius:var(--df-radius,14px)}
+</style>
+<script>
+(function(){
+var DEF={design:{appName:'DoorFast',tagline:'Fast delivery, Right to Your Door',logo:'',primary:'#ea580c',navy:'#10243a',bannerStyle:'rounded',sections:[],categories:[],fontScale:1,headerTheme:'dark',buttonRadius:14,announcement:''},
+control:{maintenance:{on:false,message:''},version:{latest:'',min:'',message:'',url:''},features:{pickup:true,grocery:true,vouchers:true,onlinePayment:true,chat:true,liveLocation:true},fees:{platformFee:5,vatPercent:5,deliveryBase:30,deliveryPerKm:10,minOrder:0}}};
+var CFG=DEF; try{var c=JSON.parse(localStorage.getItem('df_cfg')||'null'); if(c&&c.design)CFG=c;}catch(e){}
+window.DF_DESIGN=CFG.design; window.DF_CONTROL=CFG.control;
+function server(){var s=localStorage.getItem('df_server'); if(s&&!/10\.0\.2\.2|localhost|127\.0\.0\.1|192\.168\./.test(s))return s.replace(/\/$/,'');
+ if(location.protocol.indexOf('http')===0&&location.host)return location.origin; return 'https://doorfast-server.vercel.app';}
+function shade(hex,amt){var n=parseInt(hex.slice(1),16),r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;
+ r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b));
+ return '#'+((r<<16)|(g<<8)|b).toString(16).padStart(6,'0');}
+function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var applying=false;
+function apply(){
+ if(applying)return; applying=true;
+ try{
+  var d=CFG.design||DEF.design, ctl=CFG.control||DEF.control;
+  window.DF_DESIGN=d; window.DF_CONTROL=ctl;
+  var root=document.documentElement.style;
+  root.setProperty('--df',d.primary||'#ea580c'); root.setProperty('--df2',shade(d.primary||'#ea580c',38));
+  root.setProperty('--ink',d.navy||'#10243a'); root.setProperty('--df-radius',(d.buttonRadius==null?14:d.buttonRadius)+'px');
+  root.setProperty('--sh2','0 8px 28px '+(d.primary||'#ea580c')+'38');
+  if(document.body){document.body.classList.toggle('df-header-light',d.headerTheme==='light');
+   document.body.classList.toggle('df-banner-full',d.bannerStyle==='full');
+   document.body.classList.toggle('df-banner-minimal',d.bannerStyle==='minimal');
+   document.body.style.fontSize=(16*(d.fontScale||1))+'px';}
+  if(d.appName)document.title=d.appName+(document.title.indexOf('Vendor')>-1?' Vendor':document.title.indexOf('Rider')>-1?' Rider':'');
+  var logoEl=document.querySelector('header .logo');
+  if(logoEl&&d.appName){logoEl.childNodes.forEach(function(n){if(n.nodeType===3&&n.textContent.trim())n.textContent=d.appName;});}
+  var tag=document.querySelector('header .tag');
+  if(tag&&d.tagline&&d.tagline!=='Fast delivery, Right to Your Door')tag.textContent=d.tagline;
+  if(d.logo){document.querySelectorAll('img.dflogo,img.dflogofull').forEach(function(im){if(im.src!==d.logo)im.src=d.logo;});}
+  // announcement
+  var ann=document.getElementById('df-announce');
+  if(d.announcement){if(!ann){ann=document.createElement('div');ann.id='df-announce';
+     var h=document.querySelector('header'); if(h&&h.parentNode)h.parentNode.insertBefore(ann,h.nextSibling); else document.body.prepend(ann);}
+    if(ann.textContent!==d.announcement)ann.textContent='📣 '+d.announcement;}
+  else if(ann)ann.remove();
+  // version notice
+  var vb=document.getElementById('df-versionbar'), v=ctl.version||{};
+  var dismissed=localStorage.getItem('df_ver_dismiss')===v.latest;
+  if(v.latest&&!dismissed){if(!vb){vb=document.createElement('div');vb.id='df-versionbar';
+     var h2=document.querySelector('header'); if(h2&&h2.parentNode)h2.parentNode.insertBefore(vb,h2.nextSibling); else document.body.prepend(vb);}
+    vb.innerHTML='⬆️ '+esc(v.message||'নতুন আপডেট এসেছে')+' (v'+esc(v.latest)+') '+(v.url?' <a href="'+esc(v.url)+'" target="_blank">আপডেট করুন</a>':'')+' <button style="margin-left:8px" onclick="localStorage.setItem(\'df_ver_dismiss\',\''+esc(v.latest)+'\');this.parentNode.remove()">✕</button>';}
+  else if(vb)vb.remove();
+  // maintenance
+  var isStaff=/Vendor|Rider/.test(document.title);
+  var mo=document.getElementById('df-maint');
+  if(ctl.maintenance&&ctl.maintenance.on&&!isStaff){
+    if(!mo){mo=document.createElement('div');mo.id='df-maint';document.body.appendChild(mo);}
+    mo.innerHTML='<div class="big">🛠️</div><h2>'+esc(d.appName||'DoorFast')+'</h2><p>'+esc(ctl.maintenance.message||'রক্ষণাবেক্ষণের জন্য সাময়িক বন্ধ আছে।')+'</p>';
+  } else if(mo)mo.remove();
+  applySections(d); applyFeatures(ctl);
+ }catch(e){}
+ applying=false;
+}
+function sectionKey(el){
+ if(el.classList.contains('df-banners')||el.classList.contains('df-dots'))return 'banners';
+ if(el.classList.contains('df-cats'))return 'categories';
+ if(el.classList.contains('df-sec')){var s=el.textContent;
+  if(/ব্র্যান্ড|brands/i.test(s))return 'brands';
+  if(/জনপ্রিয় রেস্টুরেন্ট|Popular restaurants/i.test(s))return 'popular';
+  if(/নতুন কিছু|Try something/i.test(s))return 'new';
+  if(/ডিল|দ্রুত|ছাড়ের|deals|Quick/i.test(s))return 'deals';}
+ return null;
+}
+function applySections(d){
+ var app=document.getElementById('app'); if(!app||!d.sections||!d.sections.length)return;
+ // category order
+ var cats=app.querySelector('.df-cats');
+ if(cats&&d.categories&&d.categories.length){
+   var items=[].slice.call(cats.children);
+   items.sort(function(a,b){var ia=d.categories.indexOf(a.textContent.trim()),ib=d.categories.indexOf(b.textContent.trim());
+     return (ia<0?99:ia)-(ib<0?99:ib);});
+   items.forEach(function(it){cats.appendChild(it);});
+ }
+ var order={}; d.sections.forEach(function(s,i){order[s.key]={i:i,on:s.enabled!==false};});
+ var kids=[].slice.call(app.children), groups=[], cur=null;
+ kids.forEach(function(el){
+   var k=sectionKey(el);
+   if(k){cur={key:k,els:[el]};groups.push(cur);}
+   else if(cur&&(el.classList.contains('df-hscroll')||el.classList.contains('meta')||(cur.key==='popular'&&el.tagName==='DIV'&&!el.classList.contains('card')))){cur.els.push(el);}
+   else cur=null;
+ });
+ if(groups.length<2)return;
+ // placeholders at group slots
+ var slots=groups.map(function(g){var ph=document.createComment('df-slot');g.els[0].parentNode.insertBefore(ph,g.els[0]);return ph;});
+ groups.forEach(function(g){g.els.forEach(function(el){el.remove();});});
+ var sorted=groups.slice().sort(function(a,b){return ((order[a.key]||{}).i||99)-((order[b.key]||{}).i||99);});
+ sorted.forEach(function(g,i){var ph=slots[i];var on=!order[g.key]||order[g.key].on;
+   g.els.forEach(function(el){el.style.display=on?'':'none';ph.parentNode.insertBefore(el,ph);});});
+ slots.forEach(function(ph){ph.remove();});
+}
+function hideEl(el){if(el)el.style.display='none';}
+function applyFeatures(ctl){
+ var f=ctl.features||{}; var app=document.getElementById('app')||document.body;
+ var clickables=app.querySelectorAll('button,[onclick],nav button,.df-tile,.df-chip');
+ clickables.forEach(function(el){
+   var oc=el.getAttribute('onclick')||'', tx=el.textContent||'';
+   if(f.pickup===false&&(/pickup/i.test(oc)||/পিক-আপ/.test(tx)))hideEl(el);
+   if(f.grocery===false&&(/grocery/i.test(oc)||/গ্রোসারি/.test(tx)))hideEl(el);
+   if(f.onlinePayment===false&&(/online/i.test(oc)||/অনলাইন পেমেন্ট/.test(tx)))hideEl(el);
+   if(f.chat===false&&(/chat/i.test(oc)||/মেসেজ/.test(tx)))hideEl(el);
+   if(f.liveLocation===false&&(/লাইভ লোকেশন/.test(tx)))hideEl(el);
+ });
+ if(f.vouchers===false){var vc=document.getElementById('dfvcode'); if(vc)hideEl(vc.closest('.card')||vc);}
+}
+async function loadCfg(){
+ try{var r=await fetch(server()+'/api/home'); var j=await r.json();
+  if(j.design){CFG={design:j.design,control:j.control||DEF.control};
+   try{localStorage.setItem('df_cfg',JSON.stringify(CFG));}catch(e){}
+   apply();}
+ }catch(e){}
+}
+var obs=new MutationObserver(function(){if(!applying){clearTimeout(window._dfCfgT);window._dfCfgT=setTimeout(apply,60);}});
+function start(){apply();loadCfg();setInterval(function(){if(!document.hidden)loadCfg();},15000);
+ var app=document.getElementById('app'); if(app)obs.observe(app,{childList:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+<!-- /DF-CONTROL -->
+
+<!-- DF-CONTROL-ADMIN v1 -->
+<style>
+#dfcc .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+#dfcc label{font-weight:700;min-width:150px}
+#dfcc input[type=color]{width:56px;height:42px;padding:2px}
+#dfcc .preset{width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.25);cursor:pointer;padding:0}
+#dfcc .secrow{display:flex;gap:8px;align-items:center;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:8px 10px;margin:5px 0}
+#dfcc .secrow b{flex:1}
+#dfpreview{border:2px solid #e5e7eb;border-radius:22px;overflow:hidden;max-width:340px;margin:10px auto;background:#f6f6f8}
+#dfpreview .ph{padding:14px;color:#fff}
+#dfpreview .pb{padding:12px}
+#dfpreview .pbtn{color:#fff;border:0;padding:11px 18px;font-weight:800;width:100%}
+#dfpreview .pcard{background:#fff;border-radius:14px;padding:10px;margin:8px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+</style>
+<script>
+(function(){
+var SECNAMES={banners:'🎉 অফার ব্যানার',categories:'🍽️ ক্যাটাগরি',deals:'🏆 ডিল / দ্রুত পছন্দ',brands:'⭐ জনপ্রিয় ব্র্যান্ড',new:'🆕 নতুন কিছু',popular:'🔥 জনপ্রিয় রেস্টুরেন্ট'};
+var FEATS={pickup:'🛍️ পিক-আপ',grocery:'🧺 গ্রোসারি',vouchers:'🎟️ ভাউচার',onlinePayment:'💳 অনলাইন পেমেন্ট',chat:'💬 চ্যাট',liveLocation:'📍 লাইভ লোকেশন'};
+var D=null,C=null,loaded=false;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function el(id){return document.getElementById(id)}
+function msg(t,ok){var m=el('dfccmsg');if(m)m.innerHTML='<div class="notice" style="background:'+(ok?'#e8f7ee':'#fdecec')+';border-radius:12px;padding:10px;margin:8px 0">'+esc(t)+'</div>';}
+async function call(p,b){return api(p,'POST',b)}
+function build(){
+ var panel=el('panel'); if(!panel||el('dfcc'))return;
+ var card=document.createElement('div');card.className='card';card.id='dfcc';
+ card.innerHTML='<h2>🎨 ডিজাইন + 🕹️ কন্ট্রোল সেন্টার</h2><p class="meta">এখান থেকে পুরো অ্যাপ আপনার হাতে — ডিজাইন, ফিচার, ফি, মেইনটেন্যান্স সব বদলালে কাস্টমার/Vendor/রাইডার অ্যাপ ও ওয়েবসাইটে নিজে নিজে চালু হয়ে যাবে।</p><div id="dfccmsg"></div><div id="dfccbody">লোড হচ্ছে…</div>';
+ panel.insertBefore(card,panel.firstChild);
+ loadCfg();
+}
+async function loadCfg(){
+ try{var j=await fetch('/api/home').then(function(r){return r.json()});D=j.design;C=j.control;loaded=true;renderAll();}
+ catch(e){var b=el('dfccbody');if(b)b.textContent='ডিজাইন লোড হয়নি, পেজ রিফ্রেশ করুন।';}
+}
+function secRows(){
+ return D.sections.map(function(s,i){return '<div class="secrow"><b>'+esc(SECNAMES[s.key]||s.key)+'</b>'
+ +'<label style="min-width:auto"><input type="checkbox" '+(s.enabled!==false?'checked':'')+' onchange="dfccSecToggle('+i+',this.checked)"> চালু</label>'
+ +'<button class="gray" onclick="dfccSecMove('+i+',-1)">⬆️</button><button class="gray" onclick="dfccSecMove('+i+',1)">⬇️</button></div>'}).join('');
+}
+function catRows(){
+ return D.categories.map(function(c,i){return '<div class="secrow"><b>'+esc(c)+'</b>'
+ +'<button class="gray" onclick="dfccCatMove('+i+',-1)">⬆️</button><button class="gray" onclick="dfccCatMove('+i+',1)">⬇️</button></div>'}).join('');
+}
+function preview(){
+ var p=el('dfpreview');if(!p)return;
+ var light=D.headerTheme==='light';
+ p.innerHTML='<div class="ph" style="background:'+(light?'#fff':D.navy)+';color:'+(light?D.navy:'#fff')+'">'
+ +(D.logo?'<img src="'+esc(D.logo)+'" style="height:38px;border-radius:8px;vertical-align:middle"> ':'')
+ +'<b style="font-size:'+(20*D.fontScale)+'px">'+esc(D.appName)+'</b><div style="opacity:.85;font-size:13px">'+esc(D.tagline)+'</div></div>'
+ +(D.announcement?'<div style="background:'+D.navy+';color:#fff;text-align:center;padding:7px;font-weight:700">📣 '+esc(D.announcement)+'</div>':'')
+ +'<div class="pb">'
+ +(D.sections.filter(function(s){return s.enabled!==false}).map(function(s){
+   if(s.key==='banners')return '<div class="pcard" style="background:linear-gradient(120deg,'+D.primary+',#f59e0b);color:#fff;border-radius:'+(D.bannerStyle==='full'?'0':D.bannerStyle==='minimal'?'8':'16')+'px"><b>🎉 প্রথম অর্ডারে ৫০% ছাড়</b><br><small>কোড: DOORFAST50</small></div>';
+   if(s.key==='categories')return '<div class="pcard">'+D.categories.slice(0,5).map(function(c){return '<span style="display:inline-block;background:#fff7ed;border:1px solid #fed7aa;border-radius:99px;padding:5px 10px;margin:2px">'+esc(c)+'</span>'}).join('')+'</div>';
+   return '<div class="pcard"><b>'+esc(SECNAMES[s.key]||s.key)+'</b><div style="color:#6b7280">🍛 খাবার • ৳৩২০</div></div>';
+ }).join(''))
+ +'<button class="pbtn" style="background:'+D.primary+';border-radius:'+D.buttonRadius+'px;font-size:'+(16*D.fontScale)+'px">অর্ডার করুন</button></div>';
+}
+function renderAll(){
+ if(!D||!C)return;
+ var presets=[['#ea580c','#10243a','কমলা'],['#e11d48','#1e1b4b','গোলাপি'],['#059669','#052e2b','সবুজ'],['#2563eb','#0f172a','নীল'],['#7c3aed','#1e1033','বেগুনি'],['#b91c1c','#292524','লাল']];
+ el('dfccbody').innerHTML=
+ '<h3>🎨 অ্যাপের ডিজাইন</h3>'
+ +'<div class="row"><label>অ্যাপের নাম</label><input id="d-name" value="'+esc(D.appName)+'"></div>'
+ +'<div class="row"><label>ট্যাগলাইন</label><input id="d-tag" value="'+esc(D.tagline)+'" style="flex:1"></div>'
+ +'<div class="row"><label>লোগো (URL)</label><input id="d-logo" value="'+esc(D.logo&&D.logo.indexOf('data:')!==0?D.logo:'')+'" placeholder="https://…" style="flex:1"></div>'
+ +'<div class="row"><label>লোগো আপলোড</label><input type="file" accept="image/*" onchange="dfccLogo(this)">'+(D.logo?'<img src="'+esc(D.logo)+'" style="height:44px;border-radius:8px">':'')+'</div>'
+ +'<div class="row"><label>মূল রঙ</label><input type="color" id="d-primary" value="'+esc(D.primary)+'"><label style="min-width:auto">নেভি রঙ</label><input type="color" id="d-navy" value="'+esc(D.navy)+'"></div>'
+ +'<div class="row"><label>রঙের সেট</label>'+presets.map(function(p){return '<button class="preset" title="'+p[2]+'" style="background:linear-gradient(135deg,'+p[0]+' 50%,'+p[1]+' 50%)" onclick="dfccPreset(\''+p[0]+'\',\''+p[1]+'\')"></button>'}).join('')+'</div>'
+ +'<div class="row"><label>ব্যানার স্টাইল</label><select id="d-banner"><option value="rounded"'+(D.bannerStyle==='rounded'?' selected':'')+'>গোল কোণা</option><option value="full"'+(D.bannerStyle==='full'?' selected':'')+'>পুরো চওড়া</option><option value="minimal"'+(D.bannerStyle==='minimal'?' selected':'')+'>সাধারণ</option></select>'
+ +'<label style="min-width:auto">হেডার</label><select id="d-header"><option value="dark"'+(D.headerTheme==='dark'?' selected':'')+'>গাঢ় (Dark)</option><option value="light"'+(D.headerTheme==='light'?' selected':'')+'>সাদা (Light)</option></select></div>'
+ +'<div class="row"><label>লেখার সাইজ</label><input type="range" id="d-font" min="0.85" max="1.25" step="0.05" value="'+D.fontScale+'" oninput="dfccRead();preview()"><span id="d-fontv">'+Math.round(D.fontScale*100)+'%</span></div>'
+ +'<div class="row"><label>বাটনের গোল কোণা</label><input type="range" id="d-radius" min="0" max="28" step="1" value="'+D.buttonRadius+'" oninput="dfccRead();preview()"><span id="d-radiusv">'+D.buttonRadius+'px</span></div>'
+ +'<div class="row"><label>ঘোষণা লেখা</label><input id="d-ann" value="'+esc(D.announcement)+'" placeholder="যেমন: আজ ফ্রি ডেলিভারি!" style="flex:1"></div>'
+ +'<h4>🏠 হোম পেজের অংশ — ক্রম ও চালু/বন্ধ</h4><div id="d-secs">'+secRows()+'</div>'
+ +'<h4>🍽️ ক্যাটাগরির ক্রম</h4><div id="d-cats">'+catRows()+'</div>'
+ +'<h4>👀 প্রিভিউ</h4><div id="dfpreview"></div>'
+ +'<div class="row"><button onclick="dfccSaveDesign()">💾 ডিজাইন সেভ করুন</button><button class="gray" onclick="dfccResetDesign()">↩️ আগের ডিজাইনে ফিরুন</button></div>'
+ +'<hr><h3>🕹️ কন্ট্রোল সেন্টার</h3>'
+ +'<div class="row"><label>🛠️ মেইনটেন্যান্স মোড</label><label style="min-width:auto"><input type="checkbox" id="c-maint" '+(C.maintenance.on?'checked':'')+'> চালু (অর্ডার বন্ধ)</label></div>'
+ +'<div class="row"><label>মেইনটেন্যান্স মেসেজ</label><input id="c-maintmsg" value="'+esc(C.maintenance.message)+'" style="flex:1"></div>'
+ +'<div class="row"><label>⬆️ নতুন ভার্সন</label><input id="c-ver" value="'+esc(C.version.latest)+'" placeholder="যেমন 4.7" style="width:110px"><label style="min-width:auto">সর্বনিম্ন</label><input id="c-vermin" value="'+esc(C.version.min)+'" style="width:110px"></div>'
+ +'<div class="row"><label>আপডেট মেসেজ</label><input id="c-vermsg" value="'+esc(C.version.message)+'" style="flex:1"></div>'
+ +'<div class="row"><label>আপডেট লিংক</label><input id="c-verurl" value="'+esc(C.version.url)+'" placeholder="https://…" style="flex:1"></div>'
+ +'<h4>🔘 ফিচার চালু/বন্ধ</h4>'
+ +Object.keys(FEATS).map(function(k){return '<div class="secrow"><b>'+FEATS[k]+'</b><label style="min-width:auto"><input type="checkbox" id="c-f-'+k+'" '+(C.features[k]!==false?'checked':'')+'> চালু</label></div>'}).join('')
+ +'<h4>💰 ফি সেটিং</h4>'
+ +'<div class="row"><label>প্ল্যাটফর্ম ফি ৳</label><input type="number" id="c-platform" value="'+C.fees.platformFee+'" style="width:110px"><label style="min-width:auto">ভ্যাট %</label><input type="number" id="c-vat" value="'+C.fees.vatPercent+'" style="width:90px"></div>'
+ +'<div class="row"><label>রাইডার বেস চার্জ ৳</label><input type="number" id="c-base" value="'+C.fees.deliveryBase+'" style="width:110px"><label style="min-width:auto">প্রতি কিমি ৳</label><input type="number" id="c-perkm" value="'+C.fees.deliveryPerKm+'" style="width:90px"></div>'
+ +'<div class="row"><label>কমপক্ষে অর্ডার ৳</label><input type="number" id="c-minorder" value="'+C.fees.minOrder+'" style="width:110px"><span class="meta">0 = কোনো সীমা নেই</span></div>'
+ +'<div class="row"><button onclick="dfccSaveControl()">💾 কন্ট্রোল সেভ করুন</button></div>'
+ +'<hr><h3>📣 সবাইকে নোটিফিকেশন পাঠান</h3>'
+ +'<div class="row"><label>কার কাছে</label><select id="b-aud"><option value="all">সবাই</option><option value="customer">কাস্টমার</option><option value="vendor">Vendor</option><option value="rider">রাইডার</option></select></div>'
+ +'<div class="row"><label>শিরোনাম</label><input id="b-title" placeholder="যেমন: আজ ৫০% ছাড়!" style="flex:1"></div>'
+ +'<div class="row"><label>মেসেজ</label><input id="b-body" placeholder="মেসেজ লিখুন" style="flex:1"><button onclick="dfccBroadcast()">📣 পাঠান</button></div>'
+ +'<hr><h3>👥 মানুষ — বন্ধ/চালু, পাসওয়ার্ড রিসেট</h3><div id="dfccpeople">লোড হচ্ছে…</div>'
+ +'<hr><h3>🧾 অর্ডার — বাতিল / Refund</h3><div id="dfccorders">লোড হচ্ছে…</div>'
+ +'<hr><h3>📊 রিপোর্ট ও ব্যাকআপ</h3><div class="row">'
+ +'<button class="gray" onclick="dfccDownload(\'orders\')">⬇️ অর্ডার CSV</button>'
+ +'<button class="gray" onclick="dfccDownload(\'sales\')">⬇️ বিক্রি CSV</button>'
+ +'<button class="gray" onclick="dfccDownload(\'users\')">⬇️ ইউজার CSV</button>'
+ +'<button class="gray" onclick="dfccDownload(\'backup\')">⬇️ পুরো ব্যাকআপ (JSON)</button></div>'
+ +'<p class="meta">জোন বদলাতে নিচের জোন কার্ড ব্যবহার করুন।</p>';
+ ['d-name','d-tag','d-logo','d-primary','d-navy','d-banner','d-header','d-ann'].forEach(function(id){
+   var e=el(id); if(e)e.addEventListener('input',function(){dfccRead();preview();});});
+ preview(); renderPeopleOrders();
+}
+window.dfccRead=function(){
+ if(!D)return;
+ D.appName=el('d-name').value;D.tagline=el('d-tag').value;
+ var lg=el('d-logo').value.trim(); if(lg)D.logo=lg;
+ D.primary=el('d-primary').value;D.navy=el('d-navy').value;
+ D.bannerStyle=el('d-banner').value;D.headerTheme=el('d-header').value;
+ D.fontScale=+el('d-font').value;D.buttonRadius=+el('d-radius').value;
+ D.announcement=el('d-ann').value;
+ var fv=el('d-fontv');if(fv)fv.textContent=Math.round(D.fontScale*100)+'%';
+ var rv=el('d-radiusv');if(rv)rv.textContent=D.buttonRadius+'px';
+};
+window.preview=preview;
+window.dfccPreset=function(p,n){el('d-primary').value=p;el('d-navy').value=n;dfccRead();preview();};
+window.dfccSecToggle=function(i,on){D.sections[i].enabled=on;preview();};
+window.dfccSecMove=function(i,dir){var j=i+dir;if(j<0||j>=D.sections.length)return;var t=D.sections[i];D.sections[i]=D.sections[j];D.sections[j]=t;el('d-secs').innerHTML=secRows();preview();};
+window.dfccCatMove=function(i,dir){var j=i+dir;if(j<0||j>=D.categories.length)return;var t=D.categories[i];D.categories[i]=D.categories[j];D.categories[j]=t;el('d-cats').innerHTML=catRows();preview();};
+window.dfccLogo=function(inp){
+ var f=inp.files&&inp.files[0];if(!f)return;
+ var img=new Image(),url=URL.createObjectURL(f);
+ img.onload=function(){var s=Math.min(1,512/Math.max(img.width,img.height));
+  var cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+  D.logo=cv.toDataURL('image/jpeg',0.85);URL.revokeObjectURL(url);renderAll();msg('লোগো বসানো হয়েছে, এখন ডিজাইন সেভ করুন ✅',true);};
+ img.src=url;
+};
+window.dfccSaveDesign=async function(){dfccRead();
+ try{var j=await call('/api/admin/design',{design:D});D=j.design;msg(j.message||'ডিজাইন সেভ হয়েছে ✅',true);renderAll();}
+ catch(e){msg('❌ '+e.message,false)}};
+window.dfccResetDesign=async function(){if(!confirm('আগের ডিজাইনে ফিরে যাবেন?'))return;
+ try{var j=await call('/api/admin/design',{action:'reset'});D=j.design;msg('আগের ডিজাইন ফিরে এসেছে ✅',true);renderAll();}
+ catch(e){msg('❌ '+e.message,false)}};
+window.dfccSaveControl=async function(){
+ var features={};Object.keys(FEATS).forEach(function(k){features[k]=el('c-f-'+k).checked;});
+ C={maintenance:{on:el('c-maint').checked,message:el('c-maintmsg').value},
+    version:{latest:el('c-ver').value.trim(),min:el('c-vermin').value.trim(),message:el('c-vermsg').value,url:el('c-verurl').value.trim()},
+    features:features,
+    fees:{platformFee:+el('c-platform').value||0,vatPercent:+el('c-vat').value||0,deliveryBase:+el('c-base').value||0,deliveryPerKm:+el('c-perkm').value||0,minOrder:+el('c-minorder').value||0}};
+ try{var j=await call('/api/admin/control',{control:C});C=j.control;msg(j.message||'কন্ট্রোল সেভ হয়েছে ✅',true);}
+ catch(e){msg('❌ '+e.message,false)}};
+window.dfccBroadcast=async function(){
+ try{var j=await call('/api/admin/broadcast',{audience:el('b-aud').value,title:el('b-title').value,body:el('b-body').value});
+  msg(j.message||'পাঠানো হয়েছে 📣',true);el('b-title').value='';el('b-body').value='';}
+ catch(e){msg('❌ '+e.message,false)}};
+window.dfccPeople=async function(kind,id,action){
+ var b={kind:kind,id:id,action:action};
+ if(action==='reset-password'){var pw=prompt('নতুন পাসওয়ার্ড দিন (কমপক্ষে ৪ অক্ষর):');if(!pw)return;b.password=pw;}
+ if(action==='block'&&!confirm('এই অ্যাকাউন্ট বন্ধ করবেন?'))return;
+ try{var j=await call('/api/admin/people',b);msg(j.message||'হয়ে গেছে ✅',true);if(window.load)load();}
+ catch(e){msg('❌ '+e.message,false)}};
+window.dfccOrder=async function(id,action){
+ if(action==='cancel'&&!confirm('অর্ডার '+id+' বাতিল করবেন?'))return;
+ try{var j=await call('/api/admin/order-action',{id:id,action:action});msg(j.message||'হয়ে গেছে ✅',true);if(window.load)load();}
+ catch(e){msg('❌ '+e.message,false)}};
+window.dfccDownload=async function(type){
+ try{var r=await fetch('/api/admin/export?type='+type,{headers:{'x-token':localStorage.getItem('df_admin_token')||localStorage.getItem('df_token')||''}});
+  if(!r.ok)throw new Error('ডাউনলোড হয়নি');
+  var blob=await r.blob(),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='doorfast-'+type+(type==='backup'?'.json':'.csv');a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);msg('ডাউনলোড শুরু হয়েছে ⬇️',true);}
+ catch(e){msg('❌ '+e.message,false)}};
+function peopleRows(title,kind,list){
+ if(!list||!list.length)return '<h4>'+title+'</h4><p class="meta">কেউ নেই</p>';
+ return '<h4>'+title+'</h4>'+list.slice(0,30).map(function(x){
+  return '<div class="secrow"><b>'+esc(x.name)+(x.blocked?' 🚫':'')+'</b><span class="meta">'+esc(x.phone||'')+' '+esc(x.email||'')+'</span>'
+  +(x.blocked?'<button class="gray" onclick="dfccPeople(\''+kind+'\',\''+x.id+'\',\'unblock\')">✅ চালু</button>'
+             :'<button class="gray" onclick="dfccPeople(\''+kind+'\',\''+x.id+'\',\'block\')">🚫 বন্ধ</button>')
+  +'<button class="gray" onclick="dfccPeople(\''+kind+'\',\''+x.id+'\',\'reset-password\')">🔑 পাসওয়ার্ড</button></div>'}).join('');
+}
+function renderPeopleOrders(){
+ var p=el('dfccpeople'),o=el('dfccorders');if(!p||!o)return;
+ if(typeof DATA==='undefined'||!DATA){p.textContent='লগইন করলে দেখা যাবে';o.textContent='';return;}
+ p.innerHTML=peopleRows('👤 কাস্টমার','customer',DATA.customers)
+   +peopleRows('🏪 Vendor (রেস্টুরেন্ট)','vendor',DATA.restaurants)
+   +peopleRows('🛵 রাইডার','rider',DATA.riders);
+ var orders=(DATA.orders||[]).slice(0,20);
+ o.innerHTML=orders.length?orders.map(function(x){
+  return '<div class="secrow"><b>#'+esc(x.id)+'</b><span>'+esc(x.restaurantName||'')+' • ৳'+x.total+' • '+esc(x.statusBn||x.status)+(x.refunded?' • 💸 Refunded':'')+'</span>'
+  +(x.status!=='delivered'&&x.status!=='cancelled'?'<button class="gray" onclick="dfccOrder(\''+x.id+'\',\'cancel\')">❌ বাতিল</button>':'')
+  +(x.refunded?'<button class="gray" onclick="dfccOrder(\''+x.id+'\',\'unrefund\')">↩️ Refund তুলুন</button>'
+              :'<button class="gray" onclick="dfccOrder(\''+x.id+'\',\'refund\')">💸 Refund</button>')
+  +'</div>'}).join(''):'<p class="meta">কোনো অর্ডার নেই</p>';
+}
+setInterval(function(){
+ if(!el('dfcc')){build();return;}
+ if(!loaded)return;
+ var ae=document.activeElement;
+ if(ae&&el('dfcc').contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;
+ renderPeopleOrders();
+},4000);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+<!-- /DF-CONTROL-ADMIN -->
+
 </body></html>
