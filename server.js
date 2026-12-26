@@ -81,7 +81,7 @@ function normalize(d){if(!d||!d.restaurants)return seed();
  d.restaurants.forEach(r=>{(r.menu||[]).forEach((m,i)=>{if(!m.id)m.id=r.id+'m'+(i+1)})});
  if(!d.zones||!d.zones.length)d.zones=seed().zones;
  d.zones=d.zones.filter(z=>!z.name.includes('মিরপুর')&&!z.name.includes('উত্তরা'));if(!d.zones.some(z=>z.id==='z-jeddah'))d.zones=[{id:'z-jeddah',name:'জেদ্দা, সৌদি আরব',lat:21.3161654,lng:39.2474133,radiusKm:5,active:true},...d.zones.filter(z=>z.name.includes('জেদ্দা')?false:true)];d.zones.forEach(z=>{if(z.id==='z-jeddah'){z.name='জেদ্দা, সৌদি আরব';z.lat=21.3161654;z.lng=39.2474133;z.radiusKm=5;z.active=true}});
- d.orders=d.orders||[];if(!d.banners||!d.banners.length)d.banners=seedBanners();if(!d.vouchers||!d.vouchers.length)d.vouchers=seedVouchers();d.notifications=d.notifications||[];d.messages=d.messages||[];(d.riders||[]).forEach(r=>{if(r.online==null)r.online=true;r.sessions=r.sessions||[]});d.settings=d.settings||{};if(d.settings.riderBaseFee==null)d.settings.riderBaseFee=30;if(d.settings.riderPerKm==null)d.settings.riderPerKm=10;d.pushTokens=d.pushTokens||[];d.otps=d.otps||[];d.riderLocations=d.riderLocations||{};d.users=d.users||[];d.adminUser=d.adminUser||'admin';d.adminPv=d.adminPv||0;d.adminEmail=(typeof d.adminEmail==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.adminEmail.trim()))?d.adminEmail.trim().toLowerCase():'aloramolghor@gmail.com';d.adminSv=d.adminSv||0;d.adminRevoked=Array.isArray(d.adminRevoked)?d.adminRevoked.slice(-200):[];d.design=cleanDesign(d.design);d.control=cleanControl(d.control,d.settings);d.settings.riderBaseFee=d.control.fees.deliveryBase;d.settings.riderPerKm=d.control.fees.deliveryPerKm;
+ d.orders=d.orders||[];if(!d.banners||!d.banners.length)d.banners=seedBanners();if(!d.vouchers||!d.vouchers.length)d.vouchers=seedVouchers();d.notifications=d.notifications||[];d.messages=d.messages||[];(d.riders||[]).forEach(r=>{if(r.online==null)r.online=true;r.sessions=r.sessions||[]});d.settings=d.settings||{};if(d.settings.riderBaseFee==null)d.settings.riderBaseFee=30;if(d.settings.riderPerKm==null)d.settings.riderPerKm=10;d.pushTokens=d.pushTokens||[];d.otps=d.otps||[];d.riderLocations=d.riderLocations||{};d.users=d.users||[];d.adminUser=d.adminUser||'admin';d.adminPv=d.adminPv||0;d.adminEmail=(typeof d.adminEmail==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.adminEmail.trim()))?d.adminEmail.trim().toLowerCase():'aloramolghor@gmail.com';d.adminSv=d.adminSv||0;if(!d.adminTwoStepV){d.adminTwoStepV=1;d.adminSv=(d.adminSv||0)+1;d.otps=(d.otps||[]).filter(o=>o.role!=='admin')}d.adminRevoked=Array.isArray(d.adminRevoked)?d.adminRevoked.slice(-200):[];d.design=cleanDesign(d.design);d.control=cleanControl(d.control,d.settings);d.settings.riderBaseFee=d.control.fees.deliveryBase;d.settings.riderPerKm=d.control.fees.deliveryPerKm;
  if(!d.restaurants.some(r=>r.id==='r9'))d.restaurants.push(seed().restaurants.find(r=>r.id==='r9'));
  d.restaurants.forEach((r,i)=>{if(!r.phone)r.phone='0171000000'+(i+1);r.email=r.email||'';r.pv=r.pv||0});
  d.riders.forEach(r=>{r.email=r.email||'';r.pv=r.pv||0});(d.users||[]).forEach(u=>{u.email=u.email||''});return d}
@@ -403,6 +403,28 @@ async function sendSms(phone,code){
    body:JSON.stringify({to:phone,phone,message,text:message,code,sender:SMS_SENDER_ID||undefined,senderId:SMS_SENDER_ID||undefined})});
   if(!r.ok)throw new Error('SMS provider '+r.status);
  }finally{clearTimeout(timer)}}
+
+async function issueAdminOtp(prev){
+ const email=adminEmail(),now=Date.now();data.otps=data.otps||[];
+ data.otps=data.otps.filter(o=>now-o.createdAt<60*60*1000);
+ const old=prev||data.otps.find(o=>o.email===email&&o.role==='admin2');
+ const sends=old?(old.sends||[]).filter(t=>now-t<60*60*1000):[];
+ if(old&&now-old.lastSentAt<60*1000&&prev)
+   return{code:429,obj:{ok:false,retryAfter:Math.ceil((60*1000-(now-old.lastSentAt))/1000),message:'আবার কোড পাঠাতে '+Math.ceil((60*1000-(now-old.lastSentAt))/1000)+' সেকেন্ড অপেক্ষা করুন'}};
+ if(sends.length>=5)return{code:429,obj:{ok:false,message:'এই Gmail-এ অনেকবার কোড পাঠানো হয়েছে। ১ ঘণ্টা পরে আবার চেষ্টা করুন।'}};
+ const code=String(crypto.randomInt(0,1000000)).padStart(6,'0');
+ const salt=crypto.randomBytes(16).toString('hex');
+ const rec={id:'aotp'+now+Math.floor(Math.random()*100000),email,role:'admin2',salt,codeHash:otpHash(salt,email,code),
+   attempts:0,createdAt:now,lastSentAt:now,expiresAt:now+5*60*1000,sends:[...sends,now]};
+ data.otps=data.otps.filter(o=>!(o.email===email&&o.role==='admin2'));data.otps.push(rec);
+ if(!EMAIL_OTP_TEST_MODE){try{await sendOtpEmail(email,code)}catch(e){console.error('Admin OTP send',e.message);
+   data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
+   return{code:502,obj:{ok:false,message:'Gmail-এ OTP পাঠানো যায়নি। একটু পরে আবার চেষ্টা করুন।'}}}}
+ await save();
+ return{code:200,obj:{ok:true,otpRequired:true,step:2,challengeId:rec.id,emailMasked:maskEmail(email),
+   expiresIn:300,resendIn:60,testMode:EMAIL_OTP_TEST_MODE,...(EMAIL_OTP_TEST_MODE?{devCode:code}:{}),
+   message:EMAIL_OTP_TEST_MODE?'🧪 টেস্ট মোড: OTP কোডটি এখানেই দেখানো হচ্ছে।':'📧 আপনার Gmail-এ OTP পাঠানো হয়েছে। ইনবক্স (না পেলে Spam) দেখুন।'}};
+}
 const handler=async(req,res)=>{
  const u=new URL(req.url,'http://x'); const p=u.searchParams.get('__path')?('/'+u.searchParams.get('__path')):u.pathname;
  if(req.method==='OPTIONS')return send(res,200,{ok:true});
@@ -447,7 +469,7 @@ const handler=async(req,res)=>{
       return send(res,200,{ok:true,token:signToken({role:'rider',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'rider',id:r.id,name:r.name,phone:r.phone})}
     if(role==='admin'){const ent={passHash:data.adminPassHash,salt:data.adminSalt};
       if(idf.toLowerCase()!==String(data.adminUser||'admin').toLowerCase()||!checkPass(ent,pass,data.adminPin))return send(res,401,{ok:false,message:'ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে'});
-      return send(res,200,adminLoginOut('password'))}
+      const out=await issueAdminOtp();return send(res,out.code,out.obj)}
     return send(res,400,{ok:false,message:'ভুল অ্যাকাউন্ট ধরন'})}
   if(p==='/api/auth/me'){const s=auth(req);if(!s)return send(res,401,{ok:false,message:'লগইন করুন'});
     if(s.role==='customer'){const u=data.users.find(x=>x.id===s.id);return send(res,200,{ok:true,user:pubUser(u)})}
@@ -473,6 +495,30 @@ const handler=async(req,res)=>{
     const u=data.users.find(x=>x.id===s.id);
     return send(res,200,{orders:data.orders.filter(o=>o.customerId===s.id||normPhone(o.customer&&o.customer.phone)===normPhone(u.phone)).map(pubOrder)})}
 
+
+  if(p==='/api/auth/admin/otp-verify'&&req.method==='POST'){const b=await body(req);
+    const code=String(b.code||'').replace(/[^0-9]/g,'');
+    if(code.length!==6)return send(res,400,{ok:false,message:'৬ সংখ্যার OTP কোডটি দিন'});
+    data.otps=data.otps||[];const now=Date.now();
+    const rec=data.otps.find(o=>o.id===String(b.challengeId||'')&&o.role==='admin2');
+    if(!rec)return send(res,400,{ok:false,message:'OTP পাওয়া যায়নি। আবার User ID ও পাসওয়ার্ড দিয়ে লগইন করুন।'});
+    if(now>rec.expiresAt){data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
+      return send(res,400,{ok:false,expired:true,message:'OTP কোডের সময় শেষ হয়ে গেছে। আবার কোড পাঠান।'})}
+    if(rec.attempts>=5){data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
+      return send(res,429,{ok:false,message:'অনেকবার ভুল কোড দেওয়া হয়েছে। আবার লগইন করুন।'})}
+    const given=otpHash(rec.salt,rec.email,code);
+    const match=given.length===rec.codeHash.length&&crypto.timingSafeEqual(Buffer.from(given),Buffer.from(rec.codeHash));
+    if(!match){rec.attempts=(rec.attempts||0)+1;const left=Math.max(0,5-rec.attempts);
+      if(left===0)data.otps=data.otps.filter(o=>o.id!==rec.id);
+      await save();
+      return send(res,401,{ok:false,attemptsLeft:left,message:left>0?('OTP কোড ভুল হয়েছে। আর '+left+' বার চেষ্টা করা যাবে।'):'অনেকবার ভুল কোড দেওয়া হয়েছে। আবার লগইন করুন।'})}
+    data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
+    return send(res,200,adminLoginOut('password+otp'))}
+  if(p==='/api/auth/admin/otp-resend'&&req.method==='POST'){const b=await body(req);
+    data.otps=data.otps||[];
+    const rec=data.otps.find(o=>o.id===String(b.challengeId||'')&&o.role==='admin2');
+    if(!rec)return send(res,400,{ok:false,message:'OTP পাওয়া যায়নি। আবার User ID ও পাসওয়ার্ড দিয়ে লগইন করুন।'});
+    const out=await issueAdminOtp(rec);return send(res,out.code,out.obj)}
   if(p==='/api/otp/status')return send(res,200,{ok:true,adminOtp:true,adminEmailMasked:maskEmail(adminEmail()),adminSessionHours:12,testMode:OTP_TEST_MODE,smsConfigured:!OTP_TEST_MODE,firebasePhoneAuth:true,emailOtp:true,emailConfigured:EMAIL_CONFIGURED,emailTestMode:EMAIL_OTP_TEST_MODE,pushConfigured:!!firebaseSA(),
     message:OTP_TEST_MODE?'টেস্ট মোড: SMS provider যোগ করা হয়নি, OTP কোড অ্যাপেই দেখানো হবে।':'SMS দিয়ে OTP পাঠানো হবে।'});
 
@@ -480,7 +526,7 @@ const handler=async(req,res)=>{
     const role=['customer','vendor','rider','admin'].includes(b.role)?b.role:'customer';
     const email=normEmail(b.email)||(role==='admin'?adminEmail():'');
     if(!validEmail(email))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন (যেমন name@gmail.com)'});
-    if(role==='admin'&&email!==adminEmail())return send(res,403,{ok:false,message:'শুধু এডমিন Gmail-এ OTP যাবে। সঠিক এডমিন Gmail দিন।'});
+    if(role==='admin')return send(res,403,{ok:false,message:'আগে User ID ও পাসওয়ার্ড দিন, তারপর OTP আসবে।'});
     if(role==='vendor'&&!data.restaurants.some(x=>x.email&&normEmail(x.email)===email))
       return send(res,404,{ok:false,message:'এই Gmail-এ কোনো Vendor অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে Vendor-এর Gmail যোগ করুন।'});
     if(role==='rider'&&!data.riders.some(x=>x.active&&x.email&&normEmail(x.email)===email))
@@ -508,7 +554,8 @@ const handler=async(req,res)=>{
       message:EMAIL_OTP_TEST_MODE?'🧪 টেস্ট মোড: ইমেইল সার্ভিস যোগ করা হয়নি, OTP কোডটি এখানেই দেখানো হচ্ছে।':'📧 আপনার Gmail-এ OTP পাঠানো হয়েছে। ইনবক্স (না পেলে Spam) দেখুন।',...(role==='admin'?{emailMasked:maskEmail(email)}:{})})}
   if(p==='/api/otp/email/verify'&&req.method==='POST'){const b=await body(req);
     const role=['customer','vendor','rider','admin'].includes(b.role)?b.role:'customer';
-    const email=normEmail(b.email)||(role==='admin'?adminEmail():''),code=String(b.code||'').replace(/[^0-9]/g,'');
+    if(role==='admin')return send(res,403,{ok:false,message:'আগে User ID ও পাসওয়ার্ড দিন, তারপর OTP যাচাই করুন।'});
+    const email=normEmail(b.email),code=String(b.code||'').replace(/[^0-9]/g,'');
     if(!validEmail(email))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন'});
     if(code.length!==6)return send(res,400,{ok:false,message:'৬ সংখ্যার OTP কোডটি দিন'});
     data.otps=data.otps||[];const now=Date.now();
