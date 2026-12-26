@@ -353,7 +353,8 @@ async function fetchLive(id){const st=$('livest-'+escId(id));if(!st||DF_LIVE_BUS
 function dfOrderSteps(o){if(!o||o.status==='cancelled'||o.status==='rejected')return '';
  const T=(typeof dfT==='function')?dfT:function(bn,en){return bn};
  const idx={new:0,accepted:1,preparing:1,ready:2,rider_assigned:2,delivering:2,delivered:3}[o.status]||0;
- const stages=[[T('অর্ডার নেওয়া হয়েছে','Order received'),T('রেস্টুরেন্ট অর্ডার পেয়েছে','Restaurant received your order')],
+ const _wait=o.fulfillment==='pickup'?(o.vendorAccepted?T('রেস্টুরেন্ট গ্রহণ করেছে','Restaurant accepted'):T('রেস্টুরেন্টের গ্রহণের অপেক্ষায়','Waiting for restaurant to accept')):(!o.vendorAccepted&&!o.riderAccepted?T('রেস্টুরেন্ট ও রাইডার দুজনের গ্রহণের অপেক্ষায়','Waiting for restaurant and rider to accept'):!o.vendorAccepted?T('রাইডার গ্রহণ করেছেন — রেস্টুরেন্টের গ্রহণের অপেক্ষায়','Rider accepted — waiting for restaurant'):!o.riderAccepted?T('রেস্টুরেন্ট গ্রহণ করেছে — রাইডারের গ্রহণের অপেক্ষায়','Restaurant accepted — waiting for rider'):T('রেস্টুরেন্ট ও রাইডার দুজনে গ্রহণ করেছেন','Restaurant and rider both accepted'));
+ const stages=[[T('অর্ডার নেওয়া হয়েছে','Order received'),_wait],
  [T('খাবার তৈরি হচ্ছে','Preparing your food'),T('রান্নাঘরে তৈরি চলছে','Cooking in the kitchen')],
  [T('রাইডার আসছেন','Rider on the way'),o.riderName?escHtml(o.riderName):T('রাইডার নিয়োগ হবে','Rider will be assigned')],
  [T('ডেলিভারি সম্পন্ন','Delivered'),T('দরজায় পৌঁছে যাবে','Delivered to your door')]];
@@ -365,7 +366,7 @@ function dfOrderSteps(o){if(!o||o.status==='cancelled'||o.status==='rejected')re
 async function loadOrders(){const phone=localStorage.getItem('df_phone');const el=$('olist');if(!el)return;
  if(!phone){dfSetHTML(el,'<div class="dfv4-empty"><span class="df-empty-ic">🧾</span><b>'+dfTrkT('কোনো অর্ডার নেই','No orders yet')+'</b><small>'+dfTrkT('অর্ডার করলে আপনার অর্ডার এখানে দেখা যাবে।','Your orders will appear here after you order.')+'</small></div>');return}
  try{const j=await api('/api/orders?phone='+encodeURIComponent(phone),'GET',null,localStorage.getItem('df_cust_token')||'');if(window.dfMarkUpdated)dfMarkUpdated();
- const sig=dfStableSig(j.orders.map(o=>[o.id,o.status,o.statusBn,o.riderId,o.riderName,o.total,o.paymentMethod,o.restaurantName,o.restaurantLat,o.restaurantLng,o.items]));
+ const sig=dfStableSig(j.orders.map(o=>[o.id,o.status,o.statusBn,o.vendorAccepted,o.riderAccepted,o.riderId,o.riderName,o.total,o.paymentMethod,o.restaurantName,o.restaurantLat,o.restaurantLng,o.items]));
  if(sig===ORD_SIG&&el.querySelector('.card')){j.orders.forEach(o=>{DF_TRK_ORDERS[o.id]=o});updateLiveMaps();
    if(CUST_ORDER&&!j.orders.some(o=>o.id===CUST_ORDER&&custActive(o)))stopCustShare(false);
    const act0=j.orders.find(o=>custActive(o));
@@ -1278,7 +1279,7 @@ window.dfUxMenu=function(){
  var isCust=/DoorFast$/.test(document.title.trim())||!!document.querySelector('nav');
  var items=[['🏠',t('home'),"go('home')"],['🧾',t('orders'),"go('orders')"]];
  if(isCust)items.push(['🛒',t('cart'),"go('cart')"]);
- items.push(['👛',t('wallet'),'wallet'],['🗓️',lang()==='bn'?'সময়সূচি':'Schedule','schedule'],['🔔',t('notif'),'notif'],['💬',lang()==='bn'?'চ্যাট':'Chat','chat'],['👤',t('profile'),'acct'],['🏠',t('addresses'),'addresses'],['⚙️',t('settings'),'settings'],['🌐',t('language')+' — '+(lang()==='bn'?'English':'বাংলা'),'lang'],['❓',t('help'),'help'],['📜',t('terms'),'terms'],['🚪',t('logout'),'logout']);
+ items.push(['👛',t('wallet'),'wallet'],['🔔',t('notif'),'notif'],['💬',lang()==='bn'?'চ্যাট':'Chat','chat'],['👤',t('profile'),'acct'],['🏠',t('addresses'),'addresses'],['⚙️',t('settings'),'settings'],['🌐',t('language')+' — '+(lang()==='bn'?'English':'বাংলা'),'lang'],['❓',t('help'),'help'],['📜',t('terms'),'terms'],['🚪',t('logout'),'logout']);
  var d=document.createElement('div');d.className='df-ux-drawer';d.id='dfUxDrawer';
  d.innerHTML='<div><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">☰ '+t('menu')+'</h2><button id="dfUxX" aria-label="'+t('close')+'" style="background:#FFF7F0;min-width:48px">✕</button></div><p style="color:#5b6472;margin:6px 0 12px">DoorFast — Fast delivery, Right to Your Door</p>'
  +items.map(function(i){return '<button class="df-ux-row" data-ux-menu="'+i[2]+'"><span class="ic">'+i[0]+'</span><span>'+esc(i[1])+'</span></button>'}).join('')+'</div>';
@@ -1292,7 +1293,6 @@ window.dfUxMenu=function(){
   if(a==='terms')return infoSheet('📜 '+t('terms'),t('termsTxt'));
   if(a==='logout')return doLogout();
   if(a==='wallet'){closeSheet();if(callFn(['dfWallet']))return;go('orders');return}
-  if(a==='schedule'){closeSheet();if(callFn(['dfSchedule']))return;infoSheet('🗓️',t('helpTxt'));return}
   if(a==='notif'){closeSheet();var bell=document.getElementById('dfbell');if(bell){bell.click();return}dfUxSettings();return}
   if(a==='chat'){closeSheet();go('orders');dfUxToast('💬 '+(lang()==='bn'?'অর্ডার খুলে চ্যাট করুন':'Open an order to chat'));return}
   if(a==='addresses'){closeSheet();if(callFn(['dfLocationSheet','dfAcct']))return;try{nav('settings')}catch(e){dfUxSettings()}return}
@@ -2749,8 +2749,7 @@ function menuConfig(){
     [T('MY WORK','আমার কাজ'),[
      {ic:'📊',title:T("Today's summary",'আজকের সারসংক্ষেপ'),sub:T('Deliveries, earning & rating','ডেলিভারি, আয় ও রেটিং'),act:'summary',value:(today.deliveries||0)+' · '+money(riderData().earningsToday!=null?riderData().earningsToday:today.income),vid:'dfV4SummaryVal'},
      {ic:'👛',cls:'b',title:T('Wallet','ওয়ালেট'),sub:T('Balance & withdraw','ব্যালেন্স ও টাকা তোলা'),act:'wallet',value:money(bal),vid:'dfV4WalletVal'},
-     {ic:'🧾',title:T('Orders history','অর্ডারের ইতিহাস'),sub:T('Today, week & month','আজ, সপ্তাহ ও মাস'),act:'orders'},
-     {ic:'🗓️',cls:'y',title:T('Schedule','সময়সূচি'),sub:T('Your working shifts','আপনার কাজের শিফট'),act:'schedule'}]],
+     {ic:'🧾',title:T('Orders history','অর্ডারের ইতিহাস'),sub:T('Today, week & month','আজ, সপ্তাহ ও মাস'),act:'orders'}]],
     [T('SETTINGS','সেটিংস'),[
      {ic:'📍',cls:'g',title:T('Live location','লাইভ লোকেশন'),sub:T('Customer can see you','কাস্টমার আপনাকে দেখতে পাবে'),act:'live',pill:r.online?'ON':'OFF',pillOn:!!r.online},
      {ic:'🔔',title:T('Order sound','অর্ডার সাউন্ড'),sub:T('Sound on new request','নতুন অনুরোধে সাউন্ড'),act:'sound',pill:sound?'ON':'OFF',pillOn:sound},
@@ -2841,7 +2840,6 @@ function act(a){
   if(a==='summary'||a==='wallet')return tabClick('wallet');
   if(a==='orders')return tabClick('orders');
   if(a==='profile')return tabClick('profile');
-  if(a==='schedule')return call('dfSchedule');
   if(a==='settings')return call('dfSettings');
   if(a==='live'){tabClick('home');if(call('sendLocationNow'))return;return}
   if(a==='sound'){call('enableSound');setTimeout(openMenu,250);return}

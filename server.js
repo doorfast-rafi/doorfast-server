@@ -81,7 +81,7 @@ function normalize(d){if(!d||!d.restaurants)return seed();
  d.restaurants.forEach(r=>{(r.menu||[]).forEach((m,i)=>{if(!m.id)m.id=r.id+'m'+(i+1)})});
  if(!d.zones||!d.zones.length)d.zones=seed().zones;
  d.zones=d.zones.filter(z=>!z.name.includes('মিরপুর')&&!z.name.includes('উত্তরা'));if(!d.zones.some(z=>z.id==='z-jeddah'))d.zones=[{id:'z-jeddah',name:'জেদ্দা, সৌদি আরব',lat:21.3161654,lng:39.2474133,radiusKm:5,active:true},...d.zones.filter(z=>z.name.includes('জেদ্দা')?false:true)];d.zones.forEach(z=>{if(z.id==='z-jeddah'){z.name='জেদ্দা, সৌদি আরব';z.lat=21.3161654;z.lng=39.2474133;z.radiusKm=5;z.active=true}});
- d.orders=d.orders||[];if(!d.banners||!d.banners.length)d.banners=seedBanners();if(!d.vouchers||!d.vouchers.length)d.vouchers=seedVouchers();d.notifications=d.notifications||[];d.messages=d.messages||[];(d.riders||[]).forEach(r=>{if(r.online==null)r.online=true;r.sessions=r.sessions||[]});d.settings=d.settings||{};if(d.settings.riderBaseFee==null)d.settings.riderBaseFee=30;if(d.settings.riderPerKm==null)d.settings.riderPerKm=10;d.pushTokens=d.pushTokens||[];d.otps=d.otps||[];d.riderLocations=d.riderLocations||{};d.users=d.users||[];d.adminUser=d.adminUser||'admin';d.adminPhone=(typeof d.adminPhone==='string')?d.adminPhone:'';d.adminPv=d.adminPv||0;d.adminEmail=(typeof d.adminEmail==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.adminEmail.trim()))?d.adminEmail.trim().toLowerCase():'aloramolghor@gmail.com';d.adminSv=d.adminSv||0;if(!d.adminTwoStepV){d.adminTwoStepV=1;d.adminSv=(d.adminSv||0)+1;d.otps=(d.otps||[]).filter(o=>o.role!=='admin')}d.adminRevoked=Array.isArray(d.adminRevoked)?d.adminRevoked.slice(-200):[];d.design=cleanDesign(d.design);d.control=cleanControl(d.control,d.settings);d.settings.riderBaseFee=d.control.fees.deliveryBase;d.settings.riderPerKm=d.control.fees.deliveryPerKm;
+ d.orders=d.orders||[];if(!d.banners||!d.banners.length)d.banners=seedBanners();if(!d.vouchers||!d.vouchers.length)d.vouchers=seedVouchers();d.notifications=d.notifications||[];d.messages=d.messages||[];(d.riders||[]).forEach(r=>{if(r.online==null)r.online=true;delete r.sessions});d.settings=d.settings||{};if(d.settings.riderBaseFee==null)d.settings.riderBaseFee=30;if(d.settings.riderPerKm==null)d.settings.riderPerKm=10;d.pushTokens=d.pushTokens||[];d.otps=d.otps||[];d.riderLocations=d.riderLocations||{};d.users=d.users||[];d.adminUser=d.adminUser||'admin';d.adminPhone=(typeof d.adminPhone==='string')?d.adminPhone:'';d.adminPv=d.adminPv||0;d.adminEmail=(typeof d.adminEmail==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.adminEmail.trim()))?d.adminEmail.trim().toLowerCase():'aloramolghor@gmail.com';d.adminSv=d.adminSv||0;if(!d.adminTwoStepV){d.adminTwoStepV=1;d.adminSv=(d.adminSv||0)+1;d.otps=(d.otps||[]).filter(o=>o.role!=='admin')}d.adminRevoked=Array.isArray(d.adminRevoked)?d.adminRevoked.slice(-200):[];d.design=cleanDesign(d.design);d.control=cleanControl(d.control,d.settings);d.settings.riderBaseFee=d.control.fees.deliveryBase;d.settings.riderPerKm=d.control.fees.deliveryPerKm;
  d.removedIds=Array.isArray(d.removedIds)?d.removedIds:[];if(!d.restaurants.some(r=>r.id==='r9')&&!d.removedIds.includes('r9'))d.restaurants.push(seed().restaurants.find(r=>r.id==='r9'));
  d.restaurants.forEach((r,i)=>{if(!r.phone)r.phone='0171000000'+(i+1);r.email=r.email||'';r.pv=r.pv||0});
  d.riders.forEach(r=>{r.email=r.email||'';r.pv=r.pv||0;r.zoneId=r.zoneId||null});(d.users||[]).forEach(u=>{u.email=u.email||''});return d}
@@ -231,8 +231,15 @@ const STATUS_BN={new:'নতুন অর্ডার',accepted:'Vendor গ্�
 // DF-ONE-ORDER: এক রাইডারের একটাই চলমান ডেলিভারি — ডেলিভারি/বাতিল না হওয়া পর্যন্ত নতুন অর্ডার নয়।
 // রাইডারের চলমান স্ট্যাটাস শুধু rider_assigned (গ্রহণ করেছে) ও delivering (পিকআপের পর);
 // delivered/cancelled/rejected চলমান নয়, তাই তারপর আবার নতুন অফার যাবে।
-const RIDER_ACTIVE_STATUSES=['accepted','preparing','ready','rider_assigned','delivering'];
-const DISPATCH_STATUSES=['accepted','preparing','ready']; // DF-DISPATCH-FIX: Vendor accept/preparing/ready — সব অবস্থায় রাইডার অফার
+const RIDER_ACTIVE_STATUSES=['new','accepted','preparing','ready','rider_assigned','delivering'];
+// DF-BOTH-ACCEPT (Rafi): customer order -> Vendor AND Rider at same time; both must Accept.
+const DISPATCH_STATUSES=['new','accepted','preparing','ready'];
+function syncAcceptance(o){if(!o)return o;
+ if(o.vendorAccepted==null)o.vendorAccepted=['accepted','preparing','ready','rider_assigned','delivering','delivered'].includes(o.status);
+ if(o.riderAccepted==null)o.riderAccepted=!!o.riderId&&RIDER_ACTIVE_STATUSES.concat(['delivered']).includes(o.status);
+ if(o.fulfillment==='pickup')o.riderAccepted=true;
+ return o}
+function bothAccepted(o){syncAcceptance(o);return !!o.vendorAccepted&&(o.fulfillment==='pickup'||!!o.riderAccepted)}
 function activeRiderOrder(riderId,exceptOrderId){return (data.orders||[]).find(o=>o.riderId===riderId&&o.id!==exceptOrderId&&RIDER_ACTIVE_STATUSES.includes(o.status))||null}
 function riderBusy(riderId,exceptOrderId){return !!activeRiderOrder(riderId,exceptOrderId)}
 function freshLoc(riderId){const l=riderId&&data.riderLocations?data.riderLocations[riderId]:null;
@@ -252,9 +259,9 @@ function maskPhone(ph){const d=String(ph||'');return d.length>5?d.slice(0,3)+'�
 function riderStage(o,viewer){if(!viewer||viewer.role!=='rider')return null;
  if(!o.riderId||o.riderId!==viewer.id)return 'offer';
  if(o.status==='delivering'||o.status==='delivered')return 'picked';
- if(['accepted','preparing','ready','rider_assigned'].includes(o.status))return 'accepted';
+ if(['new','accepted','preparing','ready','rider_assigned'].includes(o.status))return 'accepted';
  return 'offer'}
-function pubOrder(o,viewer){ensureRiderCharge(o);const l=freshLoc(o.riderId),c=freshCustomerLoc(o);
+function pubOrder(o,viewer){syncAcceptance(o);ensureRiderCharge(o);const l=freshLoc(o.riderId),c=freshCustomerLoc(o);
  const _r=data.restaurants.find(x=>x.id===o.restaurantId);
  const stage=riderStage(o,viewer);
  const showRest=!stage||stage!=='offer'; // রেস্টুরেন্টের exact pin/ঠিকানা/নম্বর accept-এর পর
@@ -296,7 +303,7 @@ function notifyRider(o,riderId,title,body){notify('rider',riderId,title,body,o&&
 function orderBrief(o){return '#'+o.id+' • '+(o.restaurantName||'')+' • মোট ৳'+o.total+' • '+(payMethod(o)==='online'?'✅ Paid (অনলাইন)':'💵 Cash Collect ৳'+o.total)}
 function notifyStatus(o){
  const st=o.status;
- if(st==='accepted'){notifyCustomer(o,'✅ অর্ডার গ্রহণ করা হয়েছে',orderBrief(o)+' — রেস্টুরেন্ট আপনার অর্ডার গ্রহণ করেছে।');if(o.fulfillment!=='pickup'&&!o.riderId)dispatchOrder(o)}
+ if(st==='accepted'){syncAcceptance(o);notifyCustomer(o,'✅ রেস্টুরেন্ট অর্ডার গ্রহণ করেছে',orderBrief(o)+(bothAccepted(o)?' — রাইডারও গ্রহণ করেছেন, এখন খাবার তৈরি হবে।':' — এখন রাইডারের গ্রহণের অপেক্ষায়।'));if(o.riderId)notifyRider(o,o.riderId,'✅ রেস্টুরেন্টও গ্রহণ করেছে',orderBrief(o)+' — খাবার তৈরি হলে পিকআপ করুন।');else if(o.fulfillment!=='pickup')dispatchOrder(o)}
  else if(st==='preparing'){notifyCustomer(o,'👨‍🍳 খাবার তৈরি হচ্ছে',orderBrief(o)+' — আপনার খাবার তৈরি হচ্ছে।');if(o.fulfillment!=='pickup'&&!o.riderId)dispatchOrder(o)}
  else if(st==='ready'){notifyCustomer(o,'🍽️ খাবার তৈরি',orderBrief(o)+(o.fulfillment==='pickup'?' — খাবার তৈরি, রেস্টুরেন্ট থেকে সংগ্রহ করুন।':o.riderId?' — খাবার তৈরি, রাইডার পিকআপ করবেন।':' — খাবার তৈরি, রাইডারের অপেক্ষায়।'));if(o.fulfillment!=='pickup'){if(o.riderId){o.status='rider_assigned';o.history.push({status:'rider_assigned',at:new Date().toISOString()});notifyRider(o,o.riderId,'🍽️ খাবার তৈরি — পিকআপ করুন',orderBrief(o))}else dispatchOrder(o)}}
  else if(st==='rider_assigned'){notifyCustomer(o,'🛵 রাইডার নিয়োগ হয়েছে',orderBrief(o)+' — '+(o.riderName||'রাইডার')+' আপনার অর্ডার নিচ্ছেন।');
@@ -907,8 +914,8 @@ const handler=async(req,res)=>{
     if(b.voucherCode){const vc=voucherCalc(b.voucherCode,sub,fee,b.customer.phone,acct?acct.id:null);if(vc.err)return send(res,400,{ok:false,message:vc.err});discount=vc.discount;if(vc.freeDel)fee=0;voucherCode=vc.voucher.code}
     const platformFee=_ctl.fees.platformFee,vat=Math.round((sub-discount)*_ctl.fees.vatPercent/100);
     const paymentMethod=b.paymentMethod==='online'?'online':'cash';
-    const o={customerId:acct?acct.id:null,id:'DF'+Date.now().toString().slice(-6)+Math.floor(Math.random()*90+10),restaurantId:r.id,restaurantName:r.name,customer:b.customer,items,subtotal:sub,deliveryFee:fee,discount,platformFee,vat,voucherCode,fulfillment,cutlery:!!b.cutlery,total:Math.max(0,sub-discount+fee+platformFee+vat),paymentMethod,paymentStatus:paymentMethod==='online'?'paid':'collect',payment:paymentMethod==='online'?'অনলাইন পেমেন্ট':'ক্যাশ অন ডেলিভারি',paidAt:paymentMethod==='online'?new Date().toISOString():null,status:'new',riderId:null,riderName:null,zoneId:z.zone.id,zoneName:z.zone.name,createdAt:new Date().toISOString(),history:[{status:'new',at:new Date().toISOString()}]};
-    data.orders.unshift(o);notifyVendor(o,'🔔 নতুন অর্ডার এসেছে',orderBrief(o)+' • '+(o.customer.name||'')+' • '+(o.customer.address||''));notifyAdmin(o,'🔔 নতুন অর্ডার',orderBrief(o));notifyCustomer(o,'🎉 অর্ডার সফল হয়েছে',orderBrief(o)+' — রেস্টুরেন্টের গ্রহণের অপেক্ষায়।');await save();return send(res,201,{ok:true,order:pubOrder(o),message:'অর্ডার সফল হয়েছে 🎉'})}
+    const o={customerId:acct?acct.id:null,id:'DF'+Date.now().toString().slice(-6)+Math.floor(Math.random()*90+10),restaurantId:r.id,restaurantName:r.name,customer:b.customer,items,subtotal:sub,deliveryFee:fee,discount,platformFee,vat,voucherCode,fulfillment,cutlery:!!b.cutlery,total:Math.max(0,sub-discount+fee+platformFee+vat),paymentMethod,paymentStatus:paymentMethod==='online'?'paid':'collect',payment:paymentMethod==='online'?'অনলাইন পেমেন্ট':'ক্যাশ অন ডেলিভারি',paidAt:paymentMethod==='online'?new Date().toISOString():null,status:'new',vendorAccepted:false,riderAccepted:false,vendorAcceptedAt:null,riderAcceptedAt:null,riderId:null,riderName:null,zoneId:z.zone.id,zoneName:z.zone.name,createdAt:new Date().toISOString(),history:[{status:'new',at:new Date().toISOString()}]};
+    data.orders.unshift(o);notifyVendor(o,'🔔 নতুন অর্ডার এসেছে — গ্রহণ করুন',orderBrief(o)+' • '+(o.customer.name||''));notifyAdmin(o,'🔔 নতুন অর্ডার',orderBrief(o));notifyCustomer(o,'🎉 অর্ডার সফল হয়েছে',orderBrief(o)+' — রেস্টুরেন্ট ও রাইডার দুজনের গ্রহণের অপেক্ষায়।');if(o.fulfillment!=='pickup')dispatchOrder(o);await save();return send(res,201,{ok:true,order:pubOrder(o),message:'অর্ডার সফল হয়েছে 🎉'})}
   if(p==='/api/orders'&&req.method==='GET'){const phone=u.searchParams.get('phone'),id=u.searchParams.get('id');
     const sess=auth(req);if(!sess)return send(res,401,{ok:false,message:'অর্ডার দেখতে লগইন করুন'}); // DF-SEC: no unauthenticated order dump
     let list=data.orders;
@@ -987,7 +994,7 @@ const handler=async(req,res)=>{
     if(role==='customer'&&channel!=='customer')return send(res,403,{ok:false,message:'কাস্টমার শুধু রাইডারের সাথে চ্যাট করতে পারবে'});
     // DF-STAGED-REVEAL: রাইডারের চ্যাট — Vendor-এর সাথে accept-এর পর, কাস্টমারের সাথে pickup-এর পর।
     // পড়া (GET) ও পাঠানো (POST) দুটোই সার্ভারে আটকানো; accept-এর আগে role-ই মেলে না (riderId নেই)।
-    if(role==='rider'&&channel==='vendor'&&!['rider_assigned','delivering','delivered'].includes(o.status))
+    if(role==='rider'&&channel==='vendor'&&!RIDER_ACTIVE_STATUSES.concat(['delivered']).includes(o.status))
       return send(res,403,{ok:false,message:'অর্ডার গ্রহণ করার পর রেস্টুরেন্টের সাথে চ্যাট করা যাবে।'});
     if(role==='rider'&&channel==='customer'&&!['delivering','delivered'].includes(o.status))
       return send(res,403,{ok:false,message:'রেস্টুরেন্ট থেকে পিকআপ করার পর কাস্টমারের সাথে চ্যাট করা যাবে।'});
@@ -998,7 +1005,7 @@ const handler=async(req,res)=>{
     const msg={id:'m'+Date.now()+Math.floor(Math.random()*9999),orderId:oid,channel,fromRole:role,fromId,fromName,text,createdAt:new Date().toISOString()};
     data.messages.push(msg);if(data.messages.length>2000)data.messages=data.messages.slice(-2000);
     // DF-STAGED-REVEAL: push নোটিফিকেশনেও মেসেজের লেখা যেন স্টেজের আগে রাইডারের কাছে না যায়
-    if(role==='vendor'&&o.riderId&&['rider_assigned','delivering','delivered'].includes(o.status))notifyRider(o,o.riderId,'💬 Vendor-এর মেসেজ','#'+o.id+': '+text.slice(0,80));
+    if(role==='vendor'&&o.riderId&&RIDER_ACTIVE_STATUSES.concat(['delivered']).includes(o.status))notifyRider(o,o.riderId,'💬 Vendor-এর মেসেজ','#'+o.id+': '+text.slice(0,80));
     if(role==='customer'&&o.riderId&&['delivering','delivered'].includes(o.status))notifyRider(o,o.riderId,'💬 কাস্টমারের মেসেজ','#'+o.id+': '+text.slice(0,80));
     if(role==='rider'&&channel==='vendor')notifyVendor(o,'💬 রাইডারের মেসেজ','#'+o.id+': '+text.slice(0,80));
     if(role==='rider'&&channel==='customer')notifyCustomer(o,'💬 রাইডারের মেসেজ','#'+o.id+': '+text.slice(0,80));
@@ -1017,7 +1024,15 @@ const handler=async(req,res)=>{
       if(!['accepted','preparing','ready','rejected','delivered'].includes(b.status))return send(res,400,{ok:false,message:'ভুল স্ট্যাটাস'});
       const flow={new:['accepted','rejected'],accepted:['preparing','rejected'],preparing:['ready'],ready:(o.fulfillment==='pickup'?['delivered']:[]),rider_assigned:[],delivering:[],delivered:[],rejected:[],cancelled:[]};
       if(!(flow[o.status]||[]).includes(b.status))return send(res,400,{ok:false,message:'এই অবস্থা থেকে এটা করা যাবে না (এখন: '+(STATUS_BN[o.status]||o.status)+')'});
-      o.status=b.status;o.history.push({status:b.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o,{role:'vendor',id:s.id})})}
+      syncAcceptance(o);
+      /* DF-BOTH-ACCEPT: vendor কাজ (preparing/ready) rider accept-এর জন্য আটকাবে না;
+         pickup-এ দুজনের accept + ready লাগবে। */
+      const offerRiderBefore=o.offerRiderId;
+      o.status=b.status;
+      if(b.status==='accepted'){o.vendorAccepted=true;o.vendorAcceptedAt=new Date().toISOString()}
+      if(b.status==='rejected'){o.vendorAccepted=false;o.offerRiderId=null;o.offerExpiresAt=null;o.pool=false;
+        if(offerRiderBefore&&offerRiderBefore!==o.riderId)notifyRider(o,offerRiderBefore,'❌ অর্ডার বাতিল হয়েছে',orderBrief(o)+' — রেস্টুরেন্ট অর্ডারটি বাতিল করেছে।')}
+      o.history.push({status:b.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o,{role:'vendor',id:s.id})})}
     if(p==='/api/vendor/restaurant'&&req.method==='POST'){const b=await body(req);if(typeof b.open==='boolean')r.open=b.open;if(b.image!=null)return send(res,403,{ok:false,message:'ছবি শুধু এডমিন প্যানেল থেকে বদলানো যাবে'});await save();return send(res,200,{ok:true,restaurant:pubRest(r,true)})}
     if(p==='/api/vendor/menu'&&req.method==='POST'){const b=await body(req);const it=r.menu.find(x=>x.id===b.itemId);if(it&&typeof b.available==='boolean')it.available=b.available;await save();return send(res,200,{ok:true,restaurant:pubRest(r,true)})}
     if(p==='/api/vendor/menu/manage'&&req.method==='POST'){return send(res,403,{ok:false,message:'খাবার যোগ/মুছা/দাম বদল শুধু এডমিন প্যানেল থেকে হবে। Vendor শুধু খাবার চালু/বন্ধ করতে পারবে।'})}
@@ -1047,10 +1062,6 @@ const handler=async(req,res)=>{
         :zs.inZone?'আপনি এখন Online — জোনের ভেতরে আছেন, নতুন অর্ডার পাবেন'
         :zs.hasGps?'আপনি Online, কিন্তু জোনের বাইরে আছেন — জোনের ভেতরে ফিরলে তবেই অর্ডার আসবে'
         :'আপনি Online, কিন্তু GPS লোকেশন পাওয়া যায়নি — লোকেশন চালু করে জোনের ভেতরে থাকলে তবেই অর্ডার আসবে'})}
-    if(p==='/api/rider/sessions'&&req.method==='POST'){const b=await body(req);const me=data.riders.find(x=>x.id===s.id);
-      if(!me)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});
-      me.sessions=(Array.isArray(b.sessions)?b.sessions:[]).slice(0,21).map(x=>({day:String(x.day||'').slice(0,20),slot:String(x.slot||'').slice(0,30)}));
-      await save();return send(res,200,{ok:true,sessions:me.sessions,message:'সেশন সেভ হয়েছে ✅'})}
     if(p==='/api/rider/orders'){const today=new Date().toDateString();
       const me=data.riders.find(x=>x.id===s.id)||{};const online=me.online!==false;
       if(processDispatch())await save();const avail=(online&&!riderBusy(s.id))?data.orders.filter(o=>DISPATCH_STATUSES.includes(o.status)&&!o.riderId&&o.fulfillment!=='pickup'&&o.offerRiderId===s.id).map(o=>pubOrder(o,{role:'rider',id:s.id})):[];
@@ -1070,7 +1081,7 @@ const handler=async(req,res)=>{
       const wallet={day:wstat(1),week:wstat(7),month:wstat(30),stats,
         payouts:del.slice(0,30).map(o=>({id:o.id,at:o.createdAt,fee:o.riderCharge||o.deliveryFee,total:o.total,paymentMethod:payMethod(o),paymentStatus:payStatus(o),cashCollect:payMethod(o)==='cash'?o.total:0,km:o.chargeKm?o.chargeKm.total:null}))};
       return send(res,200,{available:avail,mine:mineRaw.map(o=>pubOrder(o,{role:'rider',id:s.id})),earningsToday:earn,
-        rider:(()=>{const zs=riderZoneState(me);return{id:me.id,name:me.name,phone:me.phone||'',email:me.email||'',rating:me.rating||null,online,sessions:me.sessions||[],zoneId:zs.zone?zs.zone.id:null,zoneName:zs.zone?zs.zone.name:'',zoneLat:zs.zone?zs.zone.lat:null,zoneLng:zs.zone?zs.zone.lng:null,zoneRadiusKm:zs.zone?zs.zone.radiusKm:null,inZone:zs.inZone,hasGps:zs.hasGps,zoneDistanceKm:zs.distanceKm}})(),wallet})}
+        rider:(()=>{const zs=riderZoneState(me);return{id:me.id,name:me.name,phone:me.phone||'',email:me.email||'',rating:me.rating||null,online,zoneId:zs.zone?zs.zone.id:null,zoneName:zs.zone?zs.zone.name:'',zoneLat:zs.zone?zs.zone.lat:null,zoneLng:zs.zone?zs.zone.lng:null,zoneRadiusKm:zs.zone?zs.zone.radiusKm:null,inZone:zs.inZone,hasGps:zs.hasGps,zoneDistanceKm:zs.distanceKm}})(),wallet})}
     let m=p.match(/^\/api\/rider\/orders\/(.+)\/(accept|pickup|delivered|decline)$/);
     if(m&&req.method==='POST'){const o=data.orders.find(x=>x.id===m[1]);if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
       if(m[2]==='decline'){if(o.offerRiderId!==s.id)return send(res,400,{ok:false,message:'এই অফার আপনার নয়'});
@@ -1087,11 +1098,14 @@ const handler=async(req,res)=>{
           return send(res,403,{ok:false,code:'OUTSIDE_ZONE',message:zsAccept.hasGps?'আপনি জোনের বাইরে আছেন — জোনের ভেতরে ফিরে অর্ডার নিন।':'GPS লোকেশন পাওয়া যায়নি — লোকেশন চালু করে জোনের ভেতরে থেকে অর্ডার নিন।'})}
         processDispatch();
         if(o.offerRiderId&&o.offerRiderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার এখন অন্য রাইডারের কাছে অফার করা হয়েছে'});
-        const me2=data.riders.find(x=>x.id===s.id);if(me2&&me2.online===false)return send(res,403,{ok:false,message:'আপনি Offline আছেন। Online হয়ে অর্ডার নিন।'});if(!DISPATCH_STATUSES.includes(o.status)&&o.status!=='rider_assigned')return send(res,400,{ok:false,message:'অর্ডার এখনো গ্রহণ করা হয়নি'});if(o.riderId&&o.riderId!==s.id)return send(res,400,{ok:false,message:'অন্য রাইডার নিয়েছে'});o.riderId=s.id;o.riderName=s.name;if(o.status==='ready')o.status='rider_assigned';o.pool=false;o.poolAlerted=false;o.offerTried=[];o.offerRetryAt=null;const cc=riderChargeCalc(o,s.id);o.riderCharge=cc.charge;o.chargeKm=cc.km;o.offerRiderId=null;o.offerExpiresAt=null;processDispatch()}
+        const me2=data.riders.find(x=>x.id===s.id);if(me2&&me2.online===false)return send(res,403,{ok:false,message:'আপনি Offline আছেন। Online হয়ে অর্ডার নিন।'});if(!DISPATCH_STATUSES.includes(o.status)&&o.status!=='rider_assigned')return send(res,400,{ok:false,message:'এই অর্ডার এখন নেওয়া যাবে না'});if(o.riderId&&o.riderId!==s.id)return send(res,400,{ok:false,message:'অন্য রাইডার নিয়েছে'});syncAcceptance(o);o.riderId=s.id;o.riderName=s.name;o.riderAccepted=true;o.riderAcceptedAt=new Date().toISOString();if(o.status==='ready')o.status='rider_assigned';o.pool=false;o.poolAlerted=false;o.offerTried=[];o.offerRetryAt=null;const cc=riderChargeCalc(o,s.id);o.riderCharge=cc.charge;o.chargeKm=cc.km;o.offerRiderId=null;o.offerExpiresAt=null;
+        notifyVendor(o,'🛵 রাইডার অর্ডার গ্রহণ করেছেন',orderBrief(o)+' — '+(o.riderName||'রাইডার')+(o.vendorAccepted?'':' — এখন আপনার গ্রহণের অপেক্ষায়।'));
+        notifyCustomer(o,'🛵 রাইডার অর্ডার গ্রহণ করেছেন',orderBrief(o)+' — '+(o.riderName||'রাইডার')+(o.vendorAccepted?' — রেস্টুরেন্টও গ্রহণ করেছে, খাবার তৈরি হবে।':' — এখন রেস্টুরেন্টের গ্রহণের অপেক্ষায়।'));
+        processDispatch()}
       ensureRiderCharge(o);
-      if(m[2]==='pickup'){if(o.status!=='rider_assigned')return send(res,400,{ok:false,message:'আগে ডেলিভারি নিন'});if(o.riderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার আপনার নয়'});o.status='delivering'}
+      if(m[2]==='pickup'){syncAcceptance(o);if(!bothAccepted(o))return send(res,409,{ok:false,code:'WAITING_BOTH_ACCEPT',message:'রেস্টুরেন্ট ও রাইডার দুজনে গ্রহণ করে খাবার তৈরি না হলে পিকআপ করা যাবে না।'});if(o.status!=='rider_assigned')return send(res,400,{ok:false,message:'আগে ডেলিভারি নিন'});if(o.riderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার আপনার নয়'});o.status='delivering'}
       if(m[2]==='delivered'){if(o.status!=='delivering')return send(res,400,{ok:false,message:'আগে পিকআপ করুন'});if(o.riderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার আপনার নয়'});o.status='delivered';processDispatch()}
-      o.history.push({status:o.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o,{role:'rider',id:s.id})})}
+      o.history.push({status:o.status,at:new Date().toISOString()});if(m[2]!=='accept')notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o,{role:'rider',id:s.id})})}
   }
   // admin
   if(p.startsWith('/api/admin/')){const s=auth(req);if(!s||s.role!=='admin')return send(res,401,{ok:false,message:'এডমিন লগইন করুন'});
@@ -1172,8 +1186,10 @@ const handler=async(req,res)=>{
       const _targetStatus=(b.status&&STATUS_BN[b.status])?b.status:(b.riderId&&(o.status==='ready'||o.status==='new')?'rider_assigned':o.status);
       if(_targetRiderId&&RIDER_ACTIVE_STATUSES.includes(_targetStatus)&&activeRiderOrder(_targetRiderId,o.id))
         return send(res,409,{ok:false,message:'এই রাইডারের একটি ডেলিভারি চলছে। আগে সেটা ডেলিভারি/বাতিল হোক, তারপর নতুন অর্ডার দেওয়া যাবে।'});
-      if(b.riderId){const rd=data.riders.find(x=>x.id===b.riderId);if(rd){o.riderId=rd.id;o.riderName=rd.name;if(o.status==='ready'||o.status==='new')o.status='rider_assigned'}}
-      if(b.status&&STATUS_BN[b.status])o.status=b.status;
+      syncAcceptance(o);
+      if(b.riderId){const rd=data.riders.find(x=>x.id===b.riderId);if(rd){o.riderId=rd.id;o.riderName=rd.name;o.riderAccepted=true;o.riderAcceptedAt=o.riderAcceptedAt||new Date().toISOString();o.offerRiderId=null;o.offerExpiresAt=null;if(o.status==='ready')o.status='rider_assigned'}}
+      if(b.status&&STATUS_BN[b.status]){o.status=b.status;
+        if(['accepted','preparing','ready','rider_assigned','delivering','delivered'].includes(b.status)){o.vendorAccepted=true;o.vendorAcceptedAt=o.vendorAcceptedAt||new Date().toISOString()}}
       o.history=o.history||[];o.history.push({status:o.status,at:new Date().toISOString()});notifyStatus(o);processDispatch();await save();return send(res,200,{ok:true,order:pubOrder(o)})}
     if(p==='/api/admin/set-email'&&req.method==='POST'){const b=await body(req);const email=normEmail(b.email);
       if(email&&!validEmail(email))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন'});
@@ -1221,7 +1237,7 @@ const handler=async(req,res)=>{
       if(b.action==='cancel'){if(o.status==='delivered')return send(res,400,{ok:false,message:'পৌঁছে যাওয়া অর্ডার বাতিল করা যাবে না'});
         o.status='cancelled';o.history=o.history||[];o.history.push({status:'cancelled',at:new Date().toISOString(),by:'admin'});
         notifyCustomer(o,'❌ অর্ডার বাতিল হয়েছে',orderBrief(o));notifyVendor(o,'❌ এডমিন অর্ডার বাতিল করেছে',orderBrief(o));
-        if(o.riderId)notifyRider(o,o.riderId,'❌ অর্ডার বাতিল হয়েছে',orderBrief(o));processDispatch();}
+        if(o.riderId)notifyRider(o,o.riderId,'❌ অর্ডার বাতিল হয়েছে',orderBrief(o));if(o.offerRiderId&&o.offerRiderId!==o.riderId)notifyRider(o,o.offerRiderId,'❌ অর্ডার বাতিল হয়েছে',orderBrief(o));o.offerRiderId=null;o.offerExpiresAt=null;processDispatch();}
       else if(b.action==='refund'){o.refunded=true;o.refundAt=new Date().toISOString();o.paymentStatus='refunded';
         notifyCustomer(o,'💸 টাকা ফেরত (Refund)',orderBrief(o)+' — ৳'+o.total+' ফেরত হিসেবে চিহ্নিত করা হয়েছে।');}
       else if(b.action==='unrefund'){o.refunded=false;o.refundAt=null;o.paymentStatus=payStatus(o)}
