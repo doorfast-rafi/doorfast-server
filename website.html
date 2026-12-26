@@ -1486,4 +1486,82 @@ window.confirm=function(m){return _confirm.call(window,tr(String(m)))};
 #dfbell{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;max-width:40px!important;max-height:40px!important;padding:0!important;margin:0!important;border-radius:12px!important;font-size:19px!important;line-height:40px!important;box-shadow:none!important;overflow:visible!important}
 #dflang{width:auto!important;height:26px!important;min-width:0!important;min-height:26px!important;max-width:110px!important;max-height:26px!important;padding:3px 10px!important;margin:0!important;border-radius:999px!important;font-size:11.5px!important;line-height:20px!important;box-shadow:0 2px 8px rgba(0,0,0,.22)!important;overflow:hidden!important;white-space:nowrap!important}
 </style>
+<!-- DF-IDLOGIN v1: mobile number OR email login everywhere -->
+<script>
+(function(){
+function EN(){try{return localStorage.getItem('df_lang')==='en'}catch(e){return false}}
+function L(bn,en){return EN()?en:bn}
+function el(id){return document.getElementById(id)}
+function setId(inp,bn,en){if(!inp)return;inp.placeholder=L(bn,en);inp.removeAttribute('inputmode');inp.setAttribute('autocomplete','username');if(inp.type==='tel'||inp.type==='email')inp.type='text'}
+function tick(){
+ // customer + website
+ var ac=el('acphone');
+ if(ac){setId(ac,'মোবাইল নম্বর বা ইমেইল','Mobile number or email');
+  if(!el('acemail')){var em=document.createElement('input');em.id='acemail';em.type='email';em.setAttribute('inputmode','email');em.setAttribute('autocomplete','email');
+   em.placeholder=L('ইমেইল (নতুন অ্যাকাউন্টের জন্য, ঐচ্ছিক)','Email (for new account, optional)');
+   ac.parentNode.insertBefore(em,ac.nextSibling)}
+  else el('acemail').placeholder=L('ইমেইল (নতুন অ্যাকাউন্টের জন্য, ঐচ্ছিক)','Email (for new account, optional)')}
+ // profile email/phone
+ var pf=el('pfname');
+ if(pf&&typeof DF_USER!=='undefined'&&DF_USER){
+  if(!el('pfphone')){var pp=document.createElement('input');pp.id='pfphone';pp.value=DF_USER.phone||'';pf.parentNode.insertBefore(pp,pf.nextSibling)}
+  if(!el('pfemail')){var pe=document.createElement('input');pe.id='pfemail';pe.type='email';pe.value=DF_USER.email||'';el('pfphone').parentNode.insertBefore(pe,el('pfphone').nextSibling)}
+  el('pfphone').placeholder=L('মোবাইল নম্বর','Mobile number');
+  el('pfemail').placeholder=L('ইমেইল','Email')}
+ // vendor / rider
+ setId(el('vphone'),'মোবাইল নম্বর বা ইমেইল','Mobile number or email');
+ setId(el('rphone'),'মোবাইল নম্বর বা ইমেইল','Mobile number or email');
+ setId(el('remail'),'মোবাইল নম্বর বা ইমেইল','Mobile number or email');
+ // admin
+ setId(el('auser'),'User ID / মোবাইল নম্বর / ইমেইল','User ID / mobile number / email');
+ // admin settings: set admin mobile number
+ var card=el('dfadminsec');
+ if(card&&!el('dfa-phone-row')){
+  var row=document.createElement('div');row.className='row';row.id='dfa-phone-row';
+  row.innerHTML='<b>'+L('এডমিন মোবাইল নম্বর (এই নম্বর দিয়েও লগইন করা যাবে)','Admin mobile number (can also log in with this number)')+'</b>'
+   +'<input id="dfa-newphone" type="tel" inputmode="tel" autocomplete="tel" placeholder="'+L('মোবাইল নম্বর (017... / 05...)','Mobile number (017... / 05...)')+'">'
+   +'<input id="dfa-phonepass" type="password" autocomplete="current-password" placeholder="'+L('বর্তমান পাসওয়ার্ড','Current password')+'">'
+   +'<button type="button" id="dfa-savephone" style="width:100%">💾 '+L('মোবাইল নম্বর সেভ করুন','Save mobile number')+'</button>'
+   +'<div id="dfa-phonemsg" style="margin-top:8px;line-height:1.6;font-weight:600"></div>';
+  var logout=el('dfa-logout-big');if(logout)card.insertBefore(row,logout);else card.appendChild(row);
+  el('dfa-savephone').onclick=async function(){
+   var msg=el('dfa-phonemsg');
+   try{
+    var base=(typeof SERVER!=='undefined'&&SERVER)?SERVER:'';
+    var r=await fetch(base+'/api/admin/phone',{method:'POST',headers:{'Content-Type':'application/json','x-token':localStorage.getItem('df_admin_token')||''},
+     body:JSON.stringify({phone:el('dfa-newphone').value.trim(),password:el('dfa-phonepass').value})});
+    var j=await r.json();if(!r.ok||!j.ok)throw new Error(j.message||'Error');
+    if(j.token)localStorage.setItem('df_admin_token',j.token);
+    el('dfa-phonepass').value='';msg.textContent='✅ '+j.message;
+   }catch(e){msg.textContent='❌ '+e.message}};}
+ // show current admin phone if known
+ try{if(typeof DATA!=='undefined'&&DATA&&DATA.admin&&DATA.admin.phone&&el('dfa-newphone')&&!el('dfa-newphone').value)el('dfa-newphone').value=DATA.admin.phone}catch(e){}
+}
+// customer register/login/profile overrides (identifier = number or email)
+if(typeof window!=='undefined'&&!window.__dfIdLogin){
+ window.__dfIdLogin=1;
+ var _reg=window.dfRegister,_login=window.dfLogin,_prof=window.dfProfile;
+ if(typeof _reg==='function')window.dfRegister=async function(){
+  try{var idf=(el('acphone')?el('acphone').value:'').trim();var em=(el('acemail')?el('acemail').value:'').trim();
+   var j=await api('/api/auth/register','POST',{name:el('acname').value,phone:idf,email:idf.includes('@')?idf:em,password:el('acpass').value,address:el('acaddr').value});
+   dfSaveUser(j);dfClose();alert(L('অ্যাকাউন্ট তৈরি হয়েছে 🎉 স্বাগতম ','Account created 🎉 Welcome ')+DF_USER.name);render()}
+  catch(e){el('dfmsg').innerHTML='<div class="notice err">❌ '+e.message+'</div>'}};
+ if(typeof _login==='function')window.dfLogin=async function(){
+  try{var j=await api('/api/auth/login','POST',{role:'customer',identifier:(el('acphone')?el('acphone').value:'').trim(),password:el('acpass').value});
+   dfSaveUser(j);dfClose();alert(L('স্বাগতম ','Welcome ')+DF_USER.name+' 🎉');render()}
+  catch(e){el('dfmsg').innerHTML='<div class="notice err">❌ '+e.message+'</div>'}};
+ if(typeof _prof==='function')window.dfProfile=async function(){
+  try{var j=await api('/api/auth/profile','POST',{name:el('pfname').value,address:el('pfaddr').value,
+    phone:el('pfphone')?el('pfphone').value.trim():undefined,email:el('pfemail')?el('pfemail').value.trim():undefined},DF_CTOKEN);
+   DF_USER=j.user;localStorage.setItem('df_cust_user',JSON.stringify(DF_USER));localStorage.setItem('df_name',DF_USER.name);
+   if(DF_USER.phone)localStorage.setItem('df_phone',DF_USER.phone);
+   localStorage.setItem('df_addr',DF_USER.address||'');dfAcctBtn();alert(j.message)}
+  catch(e){alert('❌ '+e.message)}};
+}
+var q=false;function run(){if(q)return;q=true;setTimeout(function(){q=false;try{tick()}catch(e){}},80)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
+try{new MutationObserver(run).observe(document.body,{childList:true,subtree:true})}catch(e){}
+setInterval(function(){try{tick()}catch(e){}},900);
+})();
+</script>
 </body></html>

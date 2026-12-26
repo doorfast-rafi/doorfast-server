@@ -53,7 +53,7 @@ function voucherCalc(code,sub,fee,phone,customerId){const v=(data.vouchers||seed
  let discount=0,freeDel=false;if(v.type==='percent')discount=Math.min(v.max||sub,Math.round(sub*v.value/100));if(v.type==='freedel')freeDel=true;
  return{voucher:v,discount,freeDel}}
 function seed(){return{
- adminPin:'1234',adminUser:'admin',adminEmail:'aloramolghor@gmail.com',adminPassHash:null,adminPv:0,adminSv:0,adminRevoked:[],users:[],banners:seedBanners(),vouchers:seedVouchers(),design:defaultDesign(),control:defaultControl(),
+ adminPin:'1234',adminUser:'admin',adminEmail:'aloramolghor@gmail.com',adminPhone:'',adminPassHash:null,adminPv:0,adminSv:0,adminTwoStepV:1,adminRevoked:[],users:[],banners:seedBanners(),vouchers:seedVouchers(),design:defaultDesign(),control:defaultControl(),
  zones:[{id:'z-jeddah',name:'জেদ্দা, সৌদি আরব',lat:21.3161654,lng:39.2474133,radiusKm:5,active:true}],
  restaurants:[
   {id:'r1',name:'হাজী বিরিয়ানি হাউস',emoji:'🍛',cat:'বিরিয়ানি',rating:4.8,time:'25-35 মিনিট',fee:40,offer:'২০% ছাড়',open:true,pin:'1111',menu:menu([['কাচ্চি বিরিয়ানি',320,'🍛'],['মোরগ পোলাও',280,'🍗'],['বিফ তেহারি',220,'🥘'],['বোরহানি',60,'🥛'],['ফিরনি',80,'🍮']],'r1')},
@@ -81,10 +81,10 @@ function normalize(d){if(!d||!d.restaurants)return seed();
  d.restaurants.forEach(r=>{(r.menu||[]).forEach((m,i)=>{if(!m.id)m.id=r.id+'m'+(i+1)})});
  if(!d.zones||!d.zones.length)d.zones=seed().zones;
  d.zones=d.zones.filter(z=>!z.name.includes('মিরপুর')&&!z.name.includes('উত্তরা'));if(!d.zones.some(z=>z.id==='z-jeddah'))d.zones=[{id:'z-jeddah',name:'জেদ্দা, সৌদি আরব',lat:21.3161654,lng:39.2474133,radiusKm:5,active:true},...d.zones.filter(z=>z.name.includes('জেদ্দা')?false:true)];d.zones.forEach(z=>{if(z.id==='z-jeddah'){z.name='জেদ্দা, সৌদি আরব';z.lat=21.3161654;z.lng=39.2474133;z.radiusKm=5;z.active=true}});
- d.orders=d.orders||[];if(!d.banners||!d.banners.length)d.banners=seedBanners();if(!d.vouchers||!d.vouchers.length)d.vouchers=seedVouchers();d.notifications=d.notifications||[];d.messages=d.messages||[];(d.riders||[]).forEach(r=>{if(r.online==null)r.online=true;r.sessions=r.sessions||[]});d.settings=d.settings||{};if(d.settings.riderBaseFee==null)d.settings.riderBaseFee=30;if(d.settings.riderPerKm==null)d.settings.riderPerKm=10;d.pushTokens=d.pushTokens||[];d.otps=d.otps||[];d.riderLocations=d.riderLocations||{};d.users=d.users||[];d.adminUser=d.adminUser||'admin';d.adminPv=d.adminPv||0;d.adminEmail=(typeof d.adminEmail==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.adminEmail.trim()))?d.adminEmail.trim().toLowerCase():'aloramolghor@gmail.com';d.adminSv=d.adminSv||0;if(!d.adminTwoStepV){d.adminTwoStepV=1;d.adminSv=(d.adminSv||0)+1;d.otps=(d.otps||[]).filter(o=>o.role!=='admin')}d.adminRevoked=Array.isArray(d.adminRevoked)?d.adminRevoked.slice(-200):[];d.design=cleanDesign(d.design);d.control=cleanControl(d.control,d.settings);d.settings.riderBaseFee=d.control.fees.deliveryBase;d.settings.riderPerKm=d.control.fees.deliveryPerKm;
- if(!d.restaurants.some(r=>r.id==='r9'))d.restaurants.push(seed().restaurants.find(r=>r.id==='r9'));
+ d.orders=d.orders||[];if(!d.banners||!d.banners.length)d.banners=seedBanners();if(!d.vouchers||!d.vouchers.length)d.vouchers=seedVouchers();d.notifications=d.notifications||[];d.messages=d.messages||[];(d.riders||[]).forEach(r=>{if(r.online==null)r.online=true;r.sessions=r.sessions||[]});d.settings=d.settings||{};if(d.settings.riderBaseFee==null)d.settings.riderBaseFee=30;if(d.settings.riderPerKm==null)d.settings.riderPerKm=10;d.pushTokens=d.pushTokens||[];d.otps=d.otps||[];d.riderLocations=d.riderLocations||{};d.users=d.users||[];d.adminUser=d.adminUser||'admin';d.adminPhone=(typeof d.adminPhone==='string')?d.adminPhone:'';d.adminPv=d.adminPv||0;d.adminEmail=(typeof d.adminEmail==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.adminEmail.trim()))?d.adminEmail.trim().toLowerCase():'aloramolghor@gmail.com';d.adminSv=d.adminSv||0;if(!d.adminTwoStepV){d.adminTwoStepV=1;d.adminSv=(d.adminSv||0)+1;d.otps=(d.otps||[]).filter(o=>o.role!=='admin')}d.adminRevoked=Array.isArray(d.adminRevoked)?d.adminRevoked.slice(-200):[];d.design=cleanDesign(d.design);d.control=cleanControl(d.control,d.settings);d.settings.riderBaseFee=d.control.fees.deliveryBase;d.settings.riderPerKm=d.control.fees.deliveryPerKm;
+ d.removedIds=Array.isArray(d.removedIds)?d.removedIds:[];if(!d.restaurants.some(r=>r.id==='r9')&&!d.removedIds.includes('r9'))d.restaurants.push(seed().restaurants.find(r=>r.id==='r9'));
  d.restaurants.forEach((r,i)=>{if(!r.phone)r.phone='0171000000'+(i+1);r.email=r.email||'';r.pv=r.pv||0});
- d.riders.forEach(r=>{r.email=r.email||'';r.pv=r.pv||0});(d.users||[]).forEach(u=>{u.email=u.email||''});return d}
+ d.riders.forEach(r=>{r.email=r.email||'';r.pv=r.pv||0;r.zoneId=r.zoneId||null});(d.users||[]).forEach(u=>{u.email=u.email||''});return d}
 async function loadData(){
  if(KV_URL&&KV_TOKEN){try{const r=await fetch(KV_URL+'/get/doorfast-data',{headers:{Authorization:'Bearer '+KV_TOKEN}});
    const j=await r.json();if(j&&j.result){let v=JSON.parse(j.result);if(typeof v==='string')v=JSON.parse(v);data=normalize(v);return}}catch(e){console.error('KV load',e)}}
@@ -104,15 +104,15 @@ function verifyToken(t){try{const [payload,sig]=String(t||'').split('.');if(!pay
  if(sess.role==='admin'&&sess.method==='pin')return null; // admin PIN login removed
  if(sess.role==='admin'&&sess.pv!=null&&sess.pv!==(data.adminPv||0))return null;
  if(sess.role==='admin'&&(!sess.jti||sess.sv==null||sess.sv!==(data.adminSv||0)||(data.adminRevoked||[]).includes(sess.jti)))return null;
- if(sess.role==='customer'){const u=(data.users||[]).find(x=>x.id===sess.id);if(!u||(sess.pv||0)!==(u.pv||0))return null}
- if(sess.role==='vendor'){const r=data.restaurants.find(x=>x.id===sess.id);if(!r||(sess.pin!=null&&String(sess.pin)!==String(r.pin))||(sess.pv!=null&&sess.pv!==(r.pv||0)))return null}
- if(sess.role==='rider'){const r=data.riders.find(x=>x.id===sess.id);if(!r||!r.active||(sess.pin!=null&&String(sess.pin)!==String(r.pin))||(sess.pv!=null&&sess.pv!==(r.pv||0)))return null}
+ if(sess.role==='customer'){const u=(data.users||[]).find(x=>x.id===sess.id);if(!u||u.blocked||(sess.pv||0)!==(u.pv||0))return null}
+ if(sess.role==='vendor'){const r=data.restaurants.find(x=>x.id===sess.id);if(!r||r.blocked||(sess.pin!=null&&String(sess.pin)!==String(r.pin))||(sess.pv!=null&&sess.pv!==(r.pv||0)))return null}
+ if(sess.role==='rider'){const r=data.riders.find(x=>x.id===sess.id);if(!r||!r.active||r.blocked||(sess.pin!=null&&String(sess.pin)!==String(r.pin))||(sess.pv!=null&&sess.pv!==(r.pv||0)))return null}
  return sess}catch(e){return null}}
 const ADMIN_SESSION_MS=12*3600*1000;
 function adminEmail(){return String(data.adminEmail||'aloramolghor@gmail.com').toLowerCase()}
 function maskEmail(e){const[a,b]=String(e||'').split('@');return a?a.slice(0,2)+'•••@'+(b||''):''}
 function adminSess(method){return{role:'admin',name:'এডমিন',email:adminEmail(),method:method||'password',pv:data.adminPv||0,sv:data.adminSv||0,jti:crypto.randomBytes(16).toString('hex')}}
-function adminLoginOut(method){const exp=Date.now()+ADMIN_SESSION_MS;return{ok:true,token:signToken(adminSess(method),ADMIN_SESSION_MS),role:'admin',name:'এডমিন',email:adminEmail(),method:method||'password',expiresAt:new Date(exp).toISOString(),sessionHours:12,message:'স্বাগতম এডমিন 🎉'}}
+function adminLoginOut(method){const exp=Date.now()+ADMIN_SESSION_MS;return{ok:true,token:signToken(adminSess(method),ADMIN_SESSION_MS),role:'admin',name:'এডমিন',email:adminEmail(),phone:data.adminPhone||'',method:method||'password',expiresAt:new Date(exp).toISOString(),sessionHours:12,message:'স্বাগতম এডমিন 🎉'}}
 function distKm(a,b,c,d){const R=6371,t=x=>x*Math.PI/180;const x=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 function cleanImage(v){v=String(v||'').trim();if(/^https?:\/\//.test(v))return v.slice(0,500);if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)&&v.length<450000)return v;return ''}
 function zoneCheck(lat,lng){if(lat==null||lng==null||isNaN(lat)||isNaN(lng))return{ok:false,msg:'লোকেশন পাওয়া যায়নি। লোকেশন চালু করুন বা টেস্ট লোকেশন বেছে নিন।'};
@@ -188,7 +188,7 @@ function dispatchOrder(o){
  const r=data.restaurants.find(x=>x.id===o.restaurantId);
  const restLat=r&&r.lat!=null?r.lat:21.3161654,restLng=r&&r.lng!=null?r.lng:39.2474133;
  o.offerTried=o.offerTried||[];
- const cands=data.riders.filter(x=>x.active&&x.online!==false&&!o.offerTried.includes(x.id))
+ const cands=data.riders.filter(x=>x.active&&!x.blocked&&x.online!==false&&(!x.zoneId||!o.zoneId||x.zoneId===o.zoneId)&&!o.offerTried.includes(x.id))
   .map(x=>{const loc=(data.riderLocations||{})[x.id];
     return{x,d:loc?distKm(loc.lat,loc.lng,restLat,restLng):999}}).sort((a,b)=>a.d-b.d);
  if(!cands.length){o.offerRiderId=null;o.offerExpiresAt=null;o.pool=true;
@@ -289,6 +289,7 @@ function loginByPhone(role,phone,name,address){
  const now=Date.now();
  if(role==='customer'){
   data.users=data.users||[];let u=data.users.find(x=>phoneEq(x.phone,phone));let isNew=false;
+  if(u&&u.blocked)return{code:403,obj:{ok:false,message:'আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'}};
   if(!u){const nm=String(name||'').trim();
    if(!nm)return{code:200,obj:{ok:true,needName:true,message:'নতুন অ্যাকাউন্টের জন্য আপনার নাম দিন, তারপর আবার যাচাই করুন।'}};
    u={id:'u'+now,name:nm,phone,address:address||'',pv:0,createdAt:new Date().toISOString(),otpOnly:true};
@@ -296,9 +297,11 @@ function loginByPhone(role,phone,name,address){
   return{code:200,obj:{ok:true,token:signToken(custSess(u)),user:pubUser(u),isNew,
    message:isNew?'অ্যাকাউন্ট তৈরি হয়েছে 🎉 স্বাগতম '+u.name:'স্বাগতম '+u.name+' 🎉'}}}
  if(role==='vendor'){const r=data.restaurants.find(x=>phoneEq(x.phone,phone));
+  if(r&&r.blocked)return{code:403,obj:{ok:false,message:'এই Vendor অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'}};
   if(!r)return{code:404,obj:{ok:false,message:'এই মোবাইলে কোনো Vendor অ্যাকাউন্ট নেই। এডমিনের কাছে নম্বরটি যোগ করুন।'}};
   return{code:200,obj:{ok:true,token:signToken({role:'vendor',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'vendor',id:r.id,name:r.name,phone:r.phone,message:'স্বাগতম '+r.name+' 🎉'}}}
- const r=data.riders.find(x=>x.active&&phoneEq(x.phone,phone));
+ const r=data.riders.find(x=>phoneEq(x.phone,phone));
+ if(r&&(r.blocked||!r.active))return{code:403,obj:{ok:false,message:'এই রাইডার অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'}};
  if(!r)return{code:404,obj:{ok:false,message:'এই মোবাইলে কোনো রাইডার অ্যাকাউন্ট নেই। এডমিনের কাছে নম্বরটি যোগ করুন।'}};
  return{code:200,obj:{ok:true,token:signToken({role:'rider',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'rider',id:r.id,name:r.name,phone:r.phone,message:'স্বাগতম '+r.name+' 🎉'}}}
 
@@ -369,6 +372,7 @@ function loginByEmail(role,email,name,address,phone){
  const now=Date.now();email=normEmail(email);
  if(role==='customer'){
   data.users=data.users||[];let u=data.users.find(x=>normEmail(x.email)===email);let isNew=false;
+  if(u&&u.blocked)return{code:403,obj:{ok:false,message:'আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'}};
   if(!u){const nm=String(name||'').trim();
    if(!nm)return{code:200,obj:{ok:true,needName:true,message:'নতুন অ্যাকাউন্টের জন্য আপনার নাম দিন, তারপর আবার যাচাই করুন।'}};
    u={id:'u'+now,name:nm,email,phone:validOtpPhone(phone||'')?normPhoneIntl(phone):'',address:address||'',pv:0,createdAt:new Date().toISOString(),otpOnly:true};
@@ -378,9 +382,11 @@ function loginByEmail(role,email,name,address,phone){
  if(role==='admin'){if(email!==adminEmail())return{code:403,obj:{ok:false,message:'শুধু এডমিন Gmail-এ OTP যাবে। সঠিক এডমিন Gmail দিন।'}};
   return{code:200,obj:adminLoginOut('gmail-otp')}}
  if(role==='vendor'){const r=data.restaurants.find(x=>x.email&&normEmail(x.email)===email);
+  if(r&&r.blocked)return{code:403,obj:{ok:false,message:'এই Vendor অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'}};
   if(!r)return{code:404,obj:{ok:false,message:'এই Gmail-এ কোনো Vendor অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে Vendor-এর Gmail যোগ করুন।'}};
   return{code:200,obj:{ok:true,token:signToken({role:'vendor',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'vendor',id:r.id,name:r.name,phone:r.phone,email:r.email,message:'স্বাগতম '+r.name+' 🎉'}}}
- const r=data.riders.find(x=>x.active&&x.email&&normEmail(x.email)===email);
+ const r=data.riders.find(x=>x.email&&normEmail(x.email)===email);
+ if(r&&(r.blocked||!r.active))return{code:403,obj:{ok:false,message:'এই রাইডার অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'}};
  if(!r)return{code:404,obj:{ok:false,message:'এই Gmail-এ কোনো রাইডার অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে রাইডারের Gmail যোগ করুন।'}};
  return{code:200,obj:{ok:true,token:signToken({role:'rider',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'rider',id:r.id,name:r.name,phone:r.phone,email:r.email,message:'স্বাগতম '+r.name+' 🎉'}}}
 
@@ -445,30 +451,35 @@ const handler=async(req,res)=>{
   if(p==='/api/riders')return send(res,200,{riders:data.riders.map(r=>({id:r.id,name:r.name,active:r.active}))});
 
   if(p==='/api/auth/register'&&req.method==='POST'){const b=await body(req);
-    const phone=normPhone(b.phone);
+    const phone=normPhoneIntl(b.phone);
     if(!b.name||!String(b.name).trim())return send(res,400,{ok:false,message:'আপনার নাম দিন'});
-    if(!validPhone(phone))return send(res,400,{ok:false,message:'সঠিক মোবাইল নম্বর দিন (যেমন 01712345678)'});
+    const regEmail0=normEmail(b.email)||(String(b.phone||'').includes('@')?normEmail(b.phone):'');const regPhone=String(b.phone||'').includes('@')?'':phone;
+    if(!regPhone&&!regEmail0)return send(res,400,{ok:false,message:'মোবাইল নম্বর অথবা ইমেইল দিন'});
+    if(regPhone&&!validOtpPhone(regPhone))return send(res,400,{ok:false,message:'সঠিক মোবাইল নম্বর দিন (যেমন 01712345678 বা 05xxxxxxxx)'});
     if(!b.password||String(b.password).length<4)return send(res,400,{ok:false,message:'পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের দিন'});
     data.users=data.users||[];
-    if(data.users.some(u=>normPhone(u.phone)===phone))return send(res,409,{ok:false,message:'এই মোবাইল নম্বরে আগেই অ্যাকাউন্ট আছে। লগইন করুন।'});
-    const regEmail=normEmail(b.email);if(regEmail&&!validEmail(regEmail))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন'});
+    if(regPhone&&data.users.some(u=>phoneEq(u.phone,regPhone)))return send(res,409,{ok:false,message:'এই মোবাইল নম্বরে আগেই অ্যাকাউন্ট আছে। লগইন করুন।'});
+    const regEmail=regEmail0;if(regEmail&&!validEmail(regEmail))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন'});
     if(regEmail&&data.users.some(u=>normEmail(u.email)===regEmail))return send(res,409,{ok:false,message:'এই Gmail-এ আগেই অ্যাকাউন্ট আছে। লগইন করুন।'});
-    const u={id:'u'+Date.now(),name:String(b.name).trim(),phone,email:regEmail,address:b.address||'',pv:0,createdAt:new Date().toISOString()};
+    const u={id:'u'+Date.now(),name:String(b.name).trim(),phone:regPhone,email:regEmail,address:b.address||'',pv:0,createdAt:new Date().toISOString()};
     setPass(u,b.password);u.pv=0;data.users.push(u);await save();
     return send(res,201,{ok:true,token:signToken(custSess(u)),user:pubUser(u),message:'অ্যাকাউন্ট তৈরি হয়েছে 🎉'})}
-  if(p==='/api/auth/login'&&req.method==='POST'){const b=await body(req);const role=b.role||'customer';const idf=String(b.phone||b.username||'').trim();const pass=b.password;
+  if(p==='/api/auth/login'&&req.method==='POST'){const b=await body(req);const role=b.role||'customer';const idf=String(b.identifier||b.phone||b.email||b.username||'').trim();const pass=b.password;
     if(!pass)return send(res,400,{ok:false,message:'পাসওয়ার্ড দিন'});
-    if(role==='customer'){const u=(data.users||[]).find(x=>idf.includes('@')?normEmail(x.email)===normEmail(idf):normPhone(x.phone)===normPhone(idf));
-      if(!u||!checkPass(u,pass,null))return send(res,401,{ok:false,message:'মোবাইল নম্বর বা পাসওয়ার্ড ভুল হয়েছে'});
+    if(role==='customer'){const u=(data.users||[]).find(x=>idf.includes('@')?normEmail(x.email)===normEmail(idf):phoneEq(x.phone,idf));
+      if(u&&u.blocked)return send(res,403,{ok:false,message:'আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'});
+      if(!u||!checkPass(u,pass,null))return send(res,401,{ok:false,message:'মোবাইল নম্বর/ইমেইল বা পাসওয়ার্ড ভুল হয়েছে'});
       return send(res,200,{ok:true,token:signToken(custSess(u)),user:pubUser(u)})}
-    if(role==='vendor'){const r=data.restaurants.find(x=>normPhone(x.phone)===normPhone(idf)||x.id===idf||(idf.includes('@')&&normEmail(x.email)===normEmail(idf)));
-      if(!r||!checkPass(r,pass,r.pin))return send(res,401,{ok:false,message:'মোবাইল নম্বর বা পাসওয়ার্ড ভুল হয়েছে'});
-      return send(res,200,{ok:true,token:signToken({role:'vendor',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'vendor',id:r.id,name:r.name,phone:r.phone})}
-    if(role==='rider'){const r=data.riders.find(x=>normPhone(x.phone)===normPhone(idf)||x.id===idf||(idf.includes('@')&&normEmail(x.email)===normEmail(idf)));
-      if(!r||!r.active||!checkPass(r,pass,r.pin))return send(res,401,{ok:false,message:'মোবাইল নম্বর বা পাসওয়ার্ড ভুল হয়েছে'});
+    if(role==='vendor'){const r=data.restaurants.find(x=>phoneEq(x.phone,idf)||x.id===idf||(idf.includes('@')&&normEmail(x.email)===normEmail(idf)));
+      if(r&&r.blocked)return send(res,403,{ok:false,message:'এই Vendor অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'});
+      if(!r||!checkPass(r,pass,r.pin))return send(res,401,{ok:false,message:'মোবাইল নম্বর/ইমেইল বা পাসওয়ার্ড ভুল হয়েছে'});
+      return send(res,200,{ok:true,token:signToken({role:'vendor',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'vendor',id:r.id,name:r.name,phone:r.phone,email:r.email||''})}
+    if(role==='rider'){const r=data.riders.find(x=>phoneEq(x.phone,idf)||x.id===idf||(idf.includes('@')&&normEmail(x.email)===normEmail(idf)));
+      if(r&&(r.blocked||!r.active))return send(res,403,{ok:false,message:'এই রাইডার অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'});
+      if(!r||!checkPass(r,pass,r.pin))return send(res,401,{ok:false,message:'মোবাইল নম্বর/ইমেইল বা পাসওয়ার্ড ভুল হয়েছে'});
       return send(res,200,{ok:true,token:signToken({role:'rider',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'rider',id:r.id,name:r.name,phone:r.phone})}
     if(role==='admin'){const ent={passHash:data.adminPassHash,salt:data.adminSalt};
-      if(idf.toLowerCase()!==String(data.adminUser||'admin').toLowerCase()||!checkPass(ent,pass,data.adminPin))return send(res,401,{ok:false,message:'ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে'});
+      const idOk=idf.toLowerCase()===String(data.adminUser||'admin').toLowerCase()||normEmail(idf)===adminEmail()||(!!data.adminPhone&&phoneEq(data.adminPhone,idf));if(!idOk||!checkPass(ent,pass,data.adminPin))return send(res,401,{ok:false,message:'User ID/মোবাইল নম্বর/ইমেইল বা পাসওয়ার্ড ভুল হয়েছে'});
       return send(res,200,adminLoginOut('password'))}
     return send(res,400,{ok:false,message:'ভুল অ্যাকাউন্ট ধরন'})}
   if(p==='/api/auth/me'){const s=auth(req);if(!s)return send(res,401,{ok:false,message:'লগইন করুন'});
@@ -476,7 +487,10 @@ const handler=async(req,res)=>{
     return send(res,200,{ok:true,user:{role:s.role,id:s.id||null,name:s.name||'এডমিন',email:s.role==='admin'?adminEmail():(s.email||''),method:s.method||null,expiresAt:s.exp?new Date(s.exp).toISOString():null}})}
   if(p==='/api/auth/profile'&&req.method==='POST'){const s=auth(req);if(!s||s.role!=='customer')return send(res,401,{ok:false,message:'লগইন করুন'});
     const b=await body(req);const u=data.users.find(x=>x.id===s.id);
-    if(b.name)u.name=String(b.name).trim();if(b.address!=null)u.address=b.address;await save();
+    if(b.name)u.name=String(b.name).trim();if(b.address!=null)u.address=b.address;
+    if(b.email!=null&&normEmail(b.email)!==normEmail(u.email)){const em=normEmail(b.email);if(em&&!validEmail(em))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন'});if(em&&data.users.some(x=>x.id!==u.id&&normEmail(x.email)===em))return send(res,409,{ok:false,message:'এই ইমেইলে আগেই অ্যাকাউন্ট আছে'});u.email=em}
+    if(b.phone!=null&&!phoneEq(u.phone,b.phone)){const ph=normPhoneIntl(b.phone);if(ph&&!validOtpPhone(ph))return send(res,400,{ok:false,message:'সঠিক মোবাইল নম্বর দিন'});if(ph&&data.users.some(x=>x.id!==u.id&&phoneEq(x.phone,ph)))return send(res,409,{ok:false,message:'এই মোবাইলে আগেই অ্যাকাউন্ট আছে'});u.phone=ph}
+    await save();
     return send(res,200,{ok:true,user:pubUser(u),message:'প্রোফাইল সেভ হয়েছে ✅'})}
   if(p==='/api/auth/change-password'&&req.method==='POST'){const s=auth(req);if(!s)return send(res,401,{ok:false,message:'লগইন করুন'});
     const b=await body(req);if(!b.newPassword||String(b.newPassword).length<4)return send(res,400,{ok:false,message:'নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের দিন'});
@@ -528,8 +542,10 @@ const handler=async(req,res)=>{
     if(!validEmail(email))return send(res,400,{ok:false,message:'সঠিক Gmail/ইমেইল ঠিকানা দিন (যেমন name@gmail.com)'});
     if(role==='admin'){if(email!==adminEmail())return send(res,403,{ok:false,message:'শুধু এডমিন Gmail-এ OTP যাবে। সঠিক এডমিন Gmail দিন।'});
       const out=await issueAdminOtp();return send(res,out.code,out.obj)}
+    if(role==='vendor'&&data.restaurants.some(x=>x.blocked&&x.email&&normEmail(x.email)===email))return send(res,403,{ok:false,message:'এই Vendor অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'});
     if(role==='vendor'&&!data.restaurants.some(x=>x.email&&normEmail(x.email)===email))
       return send(res,404,{ok:false,message:'এই Gmail-এ কোনো Vendor অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে Vendor-এর Gmail যোগ করুন।'});
+    if(role==='rider'&&data.riders.some(x=>(x.blocked||!x.active)&&x.email&&normEmail(x.email)===email))return send(res,403,{ok:false,message:'এই রাইডার অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'});
     if(role==='rider'&&!data.riders.some(x=>x.active&&x.email&&normEmail(x.email)===email))
       return send(res,404,{ok:false,message:'এই Gmail-এ কোনো রাইডার অ্যাকাউন্ট নেই। এডমিন প্যানেল থেকে রাইডারের Gmail যোগ করুন।'});
     data.otps=data.otps||[];const now=Date.now();
@@ -581,8 +597,10 @@ const handler=async(req,res)=>{
     const role=['customer','vendor','rider'].includes(b.role)?b.role:'customer';
     const phone=normPhoneIntl(b.phone);
     if(!validOtpPhone(phone))return send(res,400,{ok:false,message:'সঠিক মোবাইল নম্বর দিন (যেমন 01712345678 বা 05xxxxxxxx)'});
+    if(role==='vendor'&&data.restaurants.some(x=>x.blocked&&phoneEq(x.phone,phone)))return send(res,403,{ok:false,message:'এই Vendor অ্যাকাউন্ট বন্ধ করা হয়েছে।'});
     if(role==='vendor'&&!data.restaurants.some(x=>phoneEq(x.phone,phone)))
       return send(res,404,{ok:false,message:'এই মোবাইলে কোনো Vendor অ্যাকাউন্ট নেই। এডমিনের কাছে নম্বরটি যোগ করুন।'});
+    if(role==='rider'&&data.riders.some(x=>(x.blocked||!x.active)&&phoneEq(x.phone,phone)))return send(res,403,{ok:false,message:'এই রাইডার অ্যাকাউন্ট বন্ধ করা হয়েছে।'});
     if(role==='rider'&&!data.riders.some(x=>x.active&&phoneEq(x.phone,phone)))
       return send(res,404,{ok:false,message:'এই মোবাইলে কোনো রাইডার অ্যাকাউন্ট নেই। এডমিনের কাছে নম্বরটি যোগ করুন।'});
     data.otps=data.otps||[];const now=Date.now();
@@ -626,6 +644,7 @@ const handler=async(req,res)=>{
       return send(res,401,{ok:false,attemptsLeft:left,message:left>0?('OTP কোড ভুল হয়েছে। আর '+left+' বার চেষ্টা করা যাবে।'):'অনেকবার ভুল কোড দেওয়া হয়েছে। আবার নতুন কোড পাঠান।'})}
     if(role==='customer'){
       data.users=data.users||[];let u=data.users.find(x=>phoneEq(x.phone,phone));let isNew=false;
+      if(u&&u.blocked)return send(res,403,{ok:false,message:'আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।'});
       if(!u){const name=String(b.name||'').trim();
         if(!name)return send(res,200,{ok:true,needName:true,message:'নতুন অ্যাকাউন্টের জন্য আপনার নাম দিন, তারপর আবার যাচাই করুন।'});
         u={id:'u'+now,name,phone,address:b.address||'',pv:0,createdAt:new Date().toISOString(),otpOnly:true};
@@ -634,10 +653,12 @@ const handler=async(req,res)=>{
       return send(res,200,{ok:true,token:signToken(custSess(u)),user:pubUser(u),isNew,
         message:isNew?'অ্যাকাউন্ট তৈরি হয়েছে 🎉 স্বাগতম '+u.name:'স্বাগতম '+u.name+' 🎉'})}
     if(role==='vendor'){const r=data.restaurants.find(x=>phoneEq(x.phone,phone));
+      if(r&&r.blocked)return send(res,403,{ok:false,message:'এই Vendor অ্যাকাউন্ট বন্ধ করা হয়েছে।'});
       if(!r)return send(res,404,{ok:false,message:'এই মোবাইলে কোনো Vendor অ্যাকাউন্ট নেই।'});
       data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
       return send(res,200,{ok:true,token:signToken({role:'vendor',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'vendor',id:r.id,name:r.name,phone:r.phone,message:'স্বাগতম '+r.name+' 🎉'})}
-    const r=data.riders.find(x=>x.active&&phoneEq(x.phone,phone));
+    const r=data.riders.find(x=>phoneEq(x.phone,phone));
+    if(r&&(r.blocked||!r.active))return send(res,403,{ok:false,message:'এই রাইডার অ্যাকাউন্ট বন্ধ করা হয়েছে।'});
     if(!r)return send(res,404,{ok:false,message:'এই মোবাইলে কোনো রাইডার অ্যাকাউন্ট নেই।'});
     data.otps=data.otps.filter(o=>o.id!==rec.id);await save();
     return send(res,200,{ok:true,token:signToken({role:'rider',id:r.id,name:r.name,pin:String(r.pin),pv:r.pv||0}),role:'rider',id:r.id,name:r.name,phone:r.phone,message:'স্বাগতম '+r.name+' 🎉'})}
@@ -673,8 +694,8 @@ const handler=async(req,res)=>{
     return send(res,out.code,out.obj)}
   if(p==='/api/login'&&req.method==='POST'){const b=await body(req);let sess=null;
     if(b.role==='admin')return send(res,403,{ok:false,message:'এডমিন PIN লগইন বন্ধ। Gmail OTP অথবা পাসওয়ার্ড দিয়ে লগইন করুন।'});
-    if(b.role==='vendor'){const r=data.restaurants.find(x=>x.id===b.id);if(r&&String(b.pin)===String(r.pin))sess={role:'vendor',id:r.id,name:r.name,pin:String(b.pin)}}
-    if(b.role==='rider'){const r=data.riders.find(x=>x.id===b.id);if(r&&r.active&&String(b.pin)===String(r.pin))sess={role:'rider',id:r.id,name:r.name,pin:String(b.pin)}}
+    if(b.role==='vendor'){const r=data.restaurants.find(x=>x.id===b.id);if(r&&r.blocked)return send(res,403,{ok:false,message:'এই Vendor অ্যাকাউন্ট বন্ধ করা হয়েছে।'});if(r&&String(b.pin)===String(r.pin))sess={role:'vendor',id:r.id,name:r.name,pin:String(b.pin)}}
+    if(b.role==='rider'){const r=data.riders.find(x=>x.id===b.id);if(r&&(r.blocked||!r.active))return send(res,403,{ok:false,message:'এই রাইডার অ্যাকাউন্ট বন্ধ করা হয়েছে।'});if(r&&String(b.pin)===String(r.pin))sess={role:'rider',id:r.id,name:r.name,pin:String(b.pin)}}
     if(!sess)return send(res,401,{ok:false,message:'PIN ভুল হয়েছে'});
     const t=signToken(sess);const {pin,...pub}=sess;return send(res,200,{ok:true,token:t,...pub})}
   if(p==='/api/orders'&&req.method==='POST'){const b=await body(req);
@@ -819,7 +840,7 @@ const handler=async(req,res)=>{
       await save();return send(res,200,{ok:true,sessions:me.sessions,message:'সেশন সেভ হয়েছে ✅'})}
     if(p==='/api/rider/orders'){const today=new Date().toDateString();
       const me=data.riders.find(x=>x.id===s.id)||{};const online=me.online!==false;
-      if(processDispatch())await save();const avail=online?data.orders.filter(o=>o.status==='ready'&&!o.riderId&&o.fulfillment!=='pickup'&&(o.offerRiderId===s.id||o.pool)).map(o=>pubOrder(o,{role:'rider',id:s.id})):[];
+      if(processDispatch())await save();const avail=online?data.orders.filter(o=>o.status==='ready'&&!o.riderId&&o.fulfillment!=='pickup'&&(!me.zoneId||!o.zoneId||me.zoneId===o.zoneId)&&(o.offerRiderId===s.id||o.pool)).map(o=>pubOrder(o,{role:'rider',id:s.id})):[];
       const mineRaw=data.orders.filter(o=>o.riderId===s.id);
       const earn=mineRaw.filter(o=>o.status==='delivered'&&new Date(o.createdAt).toDateString()===today).reduce((a,o)=>a+(o.riderCharge||o.deliveryFee||0),0);
       const now=Date.now();const del=mineRaw.filter(o=>o.status==='delivered');
@@ -836,7 +857,7 @@ const handler=async(req,res)=>{
       const wallet={day:wstat(1),week:wstat(7),month:wstat(30),stats,
         payouts:del.slice(0,30).map(o=>({id:o.id,at:o.createdAt,fee:o.riderCharge||o.deliveryFee,total:o.total,paymentMethod:payMethod(o),paymentStatus:payStatus(o),cashCollect:payMethod(o)==='cash'?o.total:0,km:o.chargeKm?o.chargeKm.total:null}))};
       return send(res,200,{available:avail,mine:mineRaw.map(o=>pubOrder(o,{role:'rider',id:s.id})),earningsToday:earn,
-        rider:{id:me.id,name:me.name,phone:me.phone||'',email:me.email||'',online,sessions:me.sessions||[]},wallet})}
+        rider:{id:me.id,name:me.name,phone:me.phone||'',email:me.email||'',online,sessions:me.sessions||[],zoneId:me.zoneId||null,zoneName:(data.zones.find(z=>z.id===me.zoneId)||{}).name||'সব জোন'},wallet})}
     let m=p.match(/^\/api\/rider\/orders\/(.+)\/(accept|pickup|delivered|decline)$/);
     if(m&&req.method==='POST'){const o=data.orders.find(x=>x.id===m[1]);if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
       if(m[2]==='decline'){if(o.offerRiderId!==s.id)return send(res,400,{ok:false,message:'এই অফার আপনার নয়'});
@@ -845,7 +866,7 @@ const handler=async(req,res)=>{
         return send(res,200,{ok:true,message:'অফার ছেড়ে দেওয়া হয়েছে — পরের রাইডারের কাছে গেছে'})}
       if(m[2]==='accept'){processDispatch();
         if(o.offerRiderId&&o.offerRiderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার এখন অন্য রাইডারের কাছে অফার করা হয়েছে'});
-        const me2=data.riders.find(x=>x.id===s.id);if(me2&&me2.online===false)return send(res,403,{ok:false,message:'আপনি Offline আছেন। Online হয়ে অর্ডার নিন।'});if(o.status!=='ready'&&o.status!=='rider_assigned')return send(res,400,{ok:false,message:'অর্ডার এখনো তৈরি হয়নি'});if(o.riderId&&o.riderId!==s.id)return send(res,400,{ok:false,message:'অন্য রাইডার নিয়েছে'});o.riderId=s.id;o.riderName=s.name;o.status='rider_assigned';const cc=riderChargeCalc(o,s.id);o.riderCharge=cc.charge;o.chargeKm=cc.km;o.offerRiderId=null;o.offerExpiresAt=null}
+        const me2=data.riders.find(x=>x.id===s.id);if(me2&&me2.zoneId&&o.zoneId&&me2.zoneId!==o.zoneId)return send(res,403,{ok:false,message:'এই অর্ডার আপনার জোনের নয়। এডমিন আপনার আইডিতে অন্য জোন সিলেক্ট করেছেন।'});if(me2&&me2.online===false)return send(res,403,{ok:false,message:'আপনি Offline আছেন। Online হয়ে অর্ডার নিন।'});if(o.status!=='ready'&&o.status!=='rider_assigned')return send(res,400,{ok:false,message:'অর্ডার এখনো তৈরি হয়নি'});if(o.riderId&&o.riderId!==s.id)return send(res,400,{ok:false,message:'অন্য রাইডার নিয়েছে'});o.riderId=s.id;o.riderName=s.name;o.status='rider_assigned';const cc=riderChargeCalc(o,s.id);o.riderCharge=cc.charge;o.chargeKm=cc.km;o.offerRiderId=null;o.offerExpiresAt=null}
       if(m[2]==='pickup'){if(o.status!=='rider_assigned')return send(res,400,{ok:false,message:'আগে ডেলিভারি নিন'});if(o.riderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার আপনার নয়'});o.status='delivering'}
       if(m[2]==='delivered'){if(o.status!=='delivering')return send(res,400,{ok:false,message:'আগে পিকআপ করুন'});if(o.riderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার আপনার নয়'});o.status='delivered'}
       o.history.push({status:o.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o,{role:'rider',id:s.id})})}
@@ -859,9 +880,14 @@ const handler=async(req,res)=>{
       if(!b.password||!checkPass(ent,b.password,data.adminPin))return send(res,401,{ok:false,message:'বর্তমান পাসওয়ার্ড ভুল হয়েছে'});
       data.adminEmail=email;data.adminSv=(data.adminSv||0)+1;data.otps=(data.otps||[]).filter(o=>o.role!=='admin');
       await save();return send(res,200,{...adminLoginOut(s.method||'password'),message:'এডমিন Gmail বদল হয়েছে ✅ এখন OTP এই Gmail-এ যাবে: '+email})}
+    if(p==='/api/admin/phone'&&req.method==='POST'){const b=await body(req);const phone=normPhoneIntl(b.phone);
+      if(b.phone&&!validOtpPhone(phone))return send(res,400,{ok:false,message:'সঠিক মোবাইল নম্বর দিন (যেমন 01712345678 বা 05xxxxxxxx)'});
+      const ent={passHash:data.adminPassHash,salt:data.adminSalt};
+      if(!b.password||!checkPass(ent,b.password,data.adminPin))return send(res,401,{ok:false,message:'বর্তমান পাসওয়ার্ড ভুল হয়েছে'});
+      data.adminPhone=b.phone?phone:'';await save();return send(res,200,{...adminLoginOut(s.method||'password'),message:data.adminPhone?('এডমিন মোবাইল নম্বর সেভ হয়েছে ✅ এখন এই নম্বর দিয়েও লগইন করা যাবে: '+data.adminPhone):'এডমিন মোবাইল নম্বর সরানো হয়েছে'})}
     if(p==='/api/admin/overview'){const today=new Date().toDateString();
       return send(res,200,{zones:data.zones,restaurants:data.restaurants.map(pubRest),riders:data.riders.map(({pin,passHash,salt,pv,...x})=>x),customers:(data.users||[]).map(pubUser),
-        orders:data.orders.map(pubOrder),banners:data.banners||[],vouchers:data.vouchers||[],design:designCfg(),control:controlCfg(),admin:{email:adminEmail(),emailMasked:maskEmail(adminEmail()),method:s.method||null,expiresAt:s.exp?new Date(s.exp).toISOString():null,sessionHours:12},otp:{testMode:EMAIL_OTP_TEST_MODE,emailConfigured:EMAIL_CONFIGURED,emailTestMode:EMAIL_OTP_TEST_MODE,pushConfigured:!!firebaseSA()},riderLocations:data.riders.map(r=>freshLoc(r.id)).filter(Boolean),
+        orders:data.orders.map(pubOrder),banners:data.banners||[],vouchers:data.vouchers||[],design:designCfg(),control:controlCfg(),admin:{email:adminEmail(),emailMasked:maskEmail(adminEmail()),phone:data.adminPhone||'',username:data.adminUser||'admin',method:s.method||null,expiresAt:s.exp?new Date(s.exp).toISOString():null,sessionHours:12},otp:{testMode:EMAIL_OTP_TEST_MODE,emailConfigured:EMAIL_CONFIGURED,emailTestMode:EMAIL_OTP_TEST_MODE,pushConfigured:!!firebaseSA()},riderLocations:data.riders.map(r=>freshLoc(r.id)).filter(Boolean),
         settings:data.settings||{riderBaseFee:30,riderPerKm:10},stats:{totalOrders:data.orders.length,todayOrders:data.orders.filter(o=>new Date(o.createdAt).toDateString()===today).length,
         pending:data.orders.filter(o=>!['delivered','rejected','cancelled'].includes(o.status)).length,
         sales:data.orders.filter(o=>o.status==='delivered').reduce((a,o)=>a+o.total,0),cashSales:data.orders.filter(o=>o.status==='delivered'&&payMethod(o)==='cash').reduce((a,o)=>a+o.total,0),paidSales:data.orders.filter(o=>o.status==='delivered'&&payMethod(o)==='online').reduce((a,o)=>a+o.total,0)}})}
@@ -886,9 +912,10 @@ const handler=async(req,res)=>{
       if(b.name)z.name=b.name;if(b.lat!=null)z.lat=+b.lat;if(b.lng!=null)z.lng=+b.lng;if(b.radiusKm!=null)z.radiusKm=+b.radiusKm;if(typeof b.active==='boolean')z.active=b.active;
       await save();return send(res,200,{ok:true,zone:z})}
     if(zm&&req.method==='DELETE'){data.zones=data.zones.filter(x=>x.id!==zm[1]);await save();return send(res,200,{ok:true})}
-    if(p==='/api/admin/riders'&&req.method==='POST'){const b=await body(req);if(!b.name||(!b.pin&&!b.password))return send(res,400,{ok:false,message:'রাইডারের নাম ও PIN/পাসওয়ার্ড দিন'});if(b.phone&&!validPhone(b.phone))return send(res,400,{ok:false,message:'রাইডারের সঠিক মোবাইল নম্বর দিন'});if(b.phone&&data.riders.some(x=>normPhone(x.phone)===normPhone(b.phone)))return send(res,409,{ok:false,message:'এই মোবাইলে আগেই রাইডার অ্যাকাউন্ট আছে'});
-      const r={id:'d'+Date.now(),name:b.name,phone:normPhone(b.phone)||'',email:normEmail(b.email),pin:String(b.pin||b.password),active:true,pv:0};if(b.password)setPass(r,b.password),r.pv=0;data.riders.push(r);await save();return send(res,201,{ok:true,rider:{id:r.id,name:r.name}})}
-    if(p==='/api/admin/restaurants'&&req.method==='POST'){const b=await body(req);if(!b.name)return send(res,400,{ok:false,message:'রেস্টুরেন্টের নাম দিন'});
+    if(p==='/api/admin/riders'&&req.method==='POST'){const b=await body(req);if(!b.name||(!b.pin&&!b.password))return send(res,400,{ok:false,message:'রাইডারের নাম ও পাসওয়ার্ড দিন'});if(b.phone&&!validPhone(b.phone))return send(res,400,{ok:false,message:'রাইডারের সঠিক মোবাইল নম্বর দিন'});if(b.email&&!validEmail(normEmail(b.email)))return send(res,400,{ok:false,message:'রাইডারের সঠিক ইমেইল দিন'});if(b.phone&&data.riders.some(x=>normPhone(x.phone)===normPhone(b.phone)))return send(res,409,{ok:false,message:'এই মোবাইলে আগেই রাইডার অ্যাকাউন্ট আছে'});if(b.email&&data.riders.some(x=>normEmail(x.email)===normEmail(b.email)))return send(res,409,{ok:false,message:'এই ইমেইলে আগেই রাইডার অ্যাকাউন্ট আছে'});const zoneId=b.zoneId||null;if(zoneId&&!data.zones.some(z=>z.id===zoneId))return send(res,400,{ok:false,message:'সিলেক্ট করা জোন পাওয়া যায়নি'});
+      const r={id:'d'+Date.now(),name:String(b.name).slice(0,80),phone:normPhone(b.phone)||'',email:normEmail(b.email),pin:String(b.pin||b.password),active:true,online:true,zoneId,pv:0};if(b.password)setPass(r,b.password),r.pv=0;data.riders.push(r);await save();return send(res,201,{ok:true,rider:{id:r.id,name:r.name,phone:r.phone,email:r.email,zoneId:r.zoneId},message:'নতুন রাইডার আইডি তৈরি হয়েছে 🎉'})}
+    if(p==='/api/admin/rider-zone'&&req.method==='POST'){const b=await body(req);const r=data.riders.find(x=>x.id===b.id);if(!r)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});const zoneId=b.zoneId||null;if(zoneId&&!data.zones.some(z=>z.id===zoneId))return send(res,400,{ok:false,message:'সিলেক্ট করা জোন পাওয়া যায়নি'});r.zoneId=zoneId;await save();return send(res,200,{ok:true,rider:{id:r.id,name:r.name,zoneId:r.zoneId},message:zoneId?('রাইডারের জোন সিলেক্ট হয়েছে ✅ এখন শুধু এই জোনের অর্ডার পাবে।'):'রাইডার এখন সব জোনের অর্ডার পাবে ✅'})}
+    if(p==='/api/admin/restaurants'&&req.method==='POST'){const b=await body(req);if(!b.name)return send(res,400,{ok:false,message:'রেস্টুরেন্টের নাম দিন'});if(b.phone&&data.restaurants.some(x=>normPhone(x.phone)===normPhone(b.phone)))return send(res,409,{ok:false,message:'এই মোবাইলে আগেই Vendor অ্যাকাউন্ট আছে'});if(b.email&&data.restaurants.some(x=>normEmail(x.email)===normEmail(b.email)))return send(res,409,{ok:false,message:'এই ইমেইলে আগেই Vendor অ্যাকাউন্ট আছে'});if((b.lat!=null&&b.lat!==''&&(isNaN(+b.lat)||+b.lat<-90||+b.lat>90))||(b.lng!=null&&b.lng!==''&&(isNaN(+b.lng)||+b.lng<-180||+b.lng>180)))return send(res,400,{ok:false,message:'পিন লোকেশন ঠিক নয় (lat/lng যাচাই করুন)'});
       const r={id:'r'+Date.now(),name:String(b.name).slice(0,80),image:cleanImage(b.image),emoji:b.emoji||'🍽️',cat:b.cat||'খাবার',cuisine:b.cuisine||b.cat||'খাবার',rating:Math.max(0,Math.min(5,+b.rating||4.5)),time:b.time||'30-40 মিনিট',fee:+b.fee||40,minOrder:+b.minOrder||50,offer:b.offer||'',open:b.open!==false,hours:b.hours||'',address:b.address||'',lat:isNaN(+b.lat)?null:+b.lat,lng:isNaN(+b.lng)?null:+b.lng,pin:String(b.pin||b.password||'1111'),phone:normPhone(b.phone)||'',email:normEmail(b.email),pv:0,menu:[]};
       if(b.password){setPass(r,b.password);r.pv=0}data.restaurants.push(r);await save();return send(res,201,{ok:true,restaurant:pubRest(r),message:'রেস্টুরেন্ট তৈরি হয়েছে 🎉 Vendor মোবাইল+পাসওয়ার্ড দিয়ে লগইন করতে পারবে।'})}
     if(p==='/api/admin/restaurant-update'&&req.method==='POST'){const b=await body(req);const r=data.restaurants.find(x=>x.id===b.id);if(!r)return send(res,404,{ok:false,message:'রেস্টুরেন্ট পাওয়া যায়নি'});
@@ -896,11 +923,11 @@ const handler=async(req,res)=>{
       if(b.fee!=null)r.fee=Math.max(0,+b.fee||0);if(b.minOrder!=null)r.minOrder=Math.max(0,+b.minOrder||0);
       if(b.rating!=null)r.rating=Math.max(0,Math.min(5,+b.rating||0));if(typeof b.open==='boolean')r.open=b.open;
       if(b.lat!=null)r.lat=isNaN(+b.lat)?null:+b.lat;if(b.lng!=null)r.lng=isNaN(+b.lng)?null:+b.lng;
-      if(b.image!=null)return send(res,403,{ok:false,message:'ছবি শুধু এডমিন প্যানেল থেকে বদলানো যাবে'});if(b.phone)r.phone=normPhone(b.phone)||r.phone;if(b.email!=null)r.email=normEmail(b.email);
+      if(b.image!=null&&b.image!=='')r.image=cleanImage(b.image);if((b.lat!=null&&b.lat!==''&&(isNaN(+b.lat)||+b.lat<-90||+b.lat>90))||(b.lng!=null&&b.lng!==''&&(isNaN(+b.lng)||+b.lng<-180||+b.lng>180)))return send(res,400,{ok:false,message:'পিন লোকেশন ঠিক নয় (lat/lng যাচাই করুন)'});if(b.phone&&data.restaurants.some(x=>x.id!==r.id&&normPhone(x.phone)===normPhone(b.phone)))return send(res,409,{ok:false,message:'এই মোবাইলে আগেই অন্য Vendor অ্যাকাউন্ট আছে'});if(b.email&&data.restaurants.some(x=>x.id!==r.id&&normEmail(x.email)===normEmail(b.email)))return send(res,409,{ok:false,message:'এই ইমেইলে আগেই অন্য Vendor অ্যাকাউন্ট আছে'});if(b.phone)r.phone=normPhone(b.phone)||r.phone;if(b.email!=null)r.email=normEmail(b.email);
       if(b.password){setPass(r,b.password);r.pv=(r.pv||0)+1}if(b.pin)r.pin=String(b.pin);
       await save();return send(res,200,{ok:true,restaurant:pubRest(r),message:'রেস্টুরেন্ট আপডেট হয়েছে ✅'})}
     if(p==='/api/admin/restaurant-delete'&&req.method==='POST'){const b=await body(req);
-      data.restaurants=data.restaurants.filter(x=>x.id!==b.id);await save();return send(res,200,{ok:true,message:'রেস্টুরেন্ট মুছে ফেলা হয়েছে'})}
+      data.removedIds=[...(data.removedIds||[]),b.id];data.restaurants=data.restaurants.filter(x=>x.id!==b.id);await save();return send(res,200,{ok:true,message:'রেস্টুরেন্ট মুছে ফেলা হয়েছে'})}
     if(p==='/api/admin/menu'&&req.method==='POST'){const b=await body(req);const r=data.restaurants.find(x=>x.id===b.restaurantId);
       if(!r)return send(res,404,{ok:false,message:'রেস্টুরেন্ট পাওয়া যায়নি'});r.menu=r.menu||[];
       const clean=()=>{const name=String(b.name||'').trim(),price=Math.round(+b.price);
@@ -926,6 +953,7 @@ const handler=async(req,res)=>{
       if(!ent)return send(res,404,{ok:false,message:'পাওয়া যায়নি'});
       if(email&&list.some(x=>x.id!==b.id&&normEmail(x.email)===email))return send(res,409,{ok:false,message:'এই Gmail আগেই অন্য অ্যাকাউন্টে আছে'});
       ent.email=email;await save();return send(res,200,{ok:true,id:ent.id,email,message:'Gmail সেভ হয়েছে ✅ এখন এই Gmail-এ OTP যাবে।'})}
+    if(p==='/api/admin/vendor-pin'&&req.method==='POST'){const b=await body(req);const r=data.restaurants.find(x=>x.id===b.id);if(!r)return send(res,404,{ok:false,message:'Vendor পাওয়া যায়নি'});const lat=+b.lat,lng=+b.lng;if(isNaN(lat)||isNaN(lng)||lat<-90||lat>90||lng<-180||lng>180)return send(res,400,{ok:false,message:'সঠিক পিন লোকেশন দিন'});r.lat=lat;r.lng=lng;if(b.address!=null)r.address=String(b.address).slice(0,200);await save();return send(res,200,{ok:true,restaurant:pubRest(r),message:'Vendor পিন লোকেশন সেভ হয়েছে 📍'})}
     if(p==='/api/admin/restaurant-image'&&req.method==='POST'){const b=await body(req);const r=data.restaurants.find(x=>x.id===b.id);if(!r)return send(res,404,{ok:false,message:'রেস্টুরেন্ট পাওয়া যায়নি'});r.image=cleanImage(b.image);await save();return send(res,200,{ok:true,message:'ছবি সেভ হয়েছে ✅'})}
 
     if(p==='/api/admin/design'&&req.method==='POST'){const b=await body(req);
@@ -939,12 +967,27 @@ const handler=async(req,res)=>{
       const coll=b.kind==='customer'?data.users:b.kind==='vendor'?data.restaurants:b.kind==='rider'?data.riders:null;
       if(!coll)return send(res,400,{ok:false,message:'ধরন ঠিক নয়'});
       const ent=coll.find(x=>x.id===b.id);if(!ent)return send(res,404,{ok:false,message:'পাওয়া যায়নি'});
-      if(b.action==='block'){ent.blocked=true;if(b.kind==='rider'){ent.online=false}}
-      else if(b.action==='unblock'){ent.blocked=false}
+      if(b.action==='block'||b.action==='deactivate'){ent.blocked=true;ent.pv=(ent.pv||0)+1;if(b.kind==='rider'){ent.online=false}}
+      else if(b.action==='unblock'||b.action==='activate'){ent.blocked=false;if(b.kind==='rider')ent.active=true}
+      else if(b.action==='remove'||b.action==='delete'){
+        if(b.confirm!==true)return send(res,400,{ok:false,needConfirm:true,message:'মুছে ফেলার আগে নিশ্চিত করুন'});
+        const activeSt=['new','accepted','preparing','ready','rider_assigned','delivering'];
+        if(b.kind==='rider'&&(data.orders||[]).some(o=>o.riderId===ent.id&&['rider_assigned','delivering'].includes(o.status)))
+          return send(res,409,{ok:false,message:'এই রাইডারের চলমান ডেলিভারি আছে। আগে ডেলিভারি শেষ/বাতিল করুন, তারপর মুছুন।'});
+        if(b.kind==='vendor'&&(data.orders||[]).some(o=>o.restaurantId===ent.id&&activeSt.includes(o.status)))
+          return send(res,409,{ok:false,message:'এই Vendor-এর চলমান অর্ডার আছে। আগে অর্ডার শেষ/বাতিল করুন, তারপর মুছুন।'});
+        if(b.kind==='customer'&&(data.orders||[]).some(o=>o.customerId===ent.id&&activeSt.includes(o.status)))
+          return send(res,409,{ok:false,message:'এই কাস্টমারের চলমান অর্ডার আছে। আগে অর্ডার শেষ/বাতিল করুন, তারপর মুছুন।'});
+        const nm=ent.name;data.removedIds=[...(data.removedIds||[]),ent.id];
+        if(b.kind==='customer')data.users=data.users.filter(x=>x.id!==ent.id);
+        if(b.kind==='vendor')data.restaurants=data.restaurants.filter(x=>x.id!==ent.id);
+        if(b.kind==='rider'){data.riders=data.riders.filter(x=>x.id!==ent.id);if(data.riderLocations)delete data.riderLocations[ent.id]}
+        data.pushTokens=(data.pushTokens||[]).filter(x=>!(x.role===b.kind&&String(x.toId)===String(ent.id)));
+        await save();return send(res,200,{ok:true,removed:true,message:nm+' মুছে ফেলা হয়েছে 🗑️'})}
       else if(b.action==='reset-password'){const pw=String(b.password||'');if(pw.length<4)return send(res,400,{ok:false,message:'কমপক্ষে ৪ অক্ষরের নতুন পাসওয়ার্ড দিন'});
         setPass(ent,pw);if(b.kind!=='customer')ent.pin=pw;}
       else return send(res,400,{ok:false,message:'কাজ ঠিক নয়'});
-      await save();return send(res,200,{ok:true,message:b.action==='block'?'বন্ধ করা হয়েছে 🚫':b.action==='unblock'?'চালু করা হয়েছে ✅':'পাসওয়ার্ড বদলানো হয়েছে ✅'})}
+      await save();return send(res,200,{ok:true,message:(b.action==='block'||b.action==='deactivate')?'বন্ধ করা হয়েছে 🚫':(b.action==='unblock'||b.action==='activate')?'চালু করা হয়েছে ✅':'পাসওয়ার্ড বদলানো হয়েছে ✅'})}
     if(p==='/api/admin/order-action'&&req.method==='POST'){const b=await body(req);
       const o=data.orders.find(x=>x.id===b.id);if(!o)return send(res,404,{ok:false,message:'অর্ডার পাওয়া যায়নি'});
       if(b.action==='cancel'){if(o.status==='delivered')return send(res,400,{ok:false,message:'পৌঁছে যাওয়া অর্ডার বাতিল করা যাবে না'});
@@ -968,7 +1011,7 @@ const handler=async(req,res)=>{
     if(p==='/api/admin/export'&&req.method==='GET'){const type=u.searchParams.get('type')||'orders';
       if(type==='backup'){const clone=JSON.parse(JSON.stringify(data));
         const strip=o=>{if(!o||typeof o!=='object')return;delete o.passHash;delete o.salt;delete o.pin;Object.values(o).forEach(strip)};
-        strip(clone);delete clone.otps;delete clone.pushTokens;delete clone.adminPin;delete clone.adminPassHash;delete clone.adminSalt;delete clone.adminRevoked;
+        strip(clone);delete clone.otps;delete clone.pushTokens;delete clone.adminPin;delete clone.adminPhone;delete clone.adminPassHash;delete clone.adminSalt;delete clone.adminRevoked;
         res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Content-Disposition':'attachment; filename="doorfast-backup.json"','Access-Control-Allow-Origin':'*'});
         return res.end(JSON.stringify({exportedAt:new Date().toISOString(),data:clone},null,2))}
       let rows=[];
