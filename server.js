@@ -231,7 +231,8 @@ const STATUS_BN={new:'নতুন অর্ডার',accepted:'Vendor গ্�
 // DF-ONE-ORDER: এক রাইডারের একটাই চলমান ডেলিভারি — ডেলিভারি/বাতিল না হওয়া পর্যন্ত নতুন অর্ডার নয়।
 // রাইডারের চলমান স্ট্যাটাস শুধু rider_assigned (গ্রহণ করেছে) ও delivering (পিকআপের পর);
 // delivered/cancelled/rejected চলমান নয়, তাই তারপর আবার নতুন অফার যাবে।
-const RIDER_ACTIVE_STATUSES=['rider_assigned','delivering'];
+const RIDER_ACTIVE_STATUSES=['accepted','preparing','ready','rider_assigned','delivering'];
+const DISPATCH_STATUSES=['accepted','preparing','ready']; // DF-DISPATCH-FIX: Vendor accept/preparing/ready — সব অবস্থায় রাইডার অফার
 function activeRiderOrder(riderId,exceptOrderId){return (data.orders||[]).find(o=>o.riderId===riderId&&o.id!==exceptOrderId&&RIDER_ACTIVE_STATUSES.includes(o.status))||null}
 function riderBusy(riderId,exceptOrderId){return !!activeRiderOrder(riderId,exceptOrderId)}
 function freshLoc(riderId){const l=riderId&&data.riderLocations?data.riderLocations[riderId]:null;
@@ -251,7 +252,7 @@ function maskPhone(ph){const d=String(ph||'');return d.length>5?d.slice(0,3)+'�
 function riderStage(o,viewer){if(!viewer||viewer.role!=='rider')return null;
  if(!o.riderId||o.riderId!==viewer.id)return 'offer';
  if(o.status==='delivering'||o.status==='delivered')return 'picked';
- if(o.status==='rider_assigned')return 'accepted';
+ if(['accepted','preparing','ready','rider_assigned'].includes(o.status))return 'accepted';
  return 'offer'}
 function pubOrder(o,viewer){const l=freshLoc(o.riderId),c=freshCustomerLoc(o);
  const _r=data.restaurants.find(x=>x.id===o.restaurantId);
@@ -290,9 +291,9 @@ function notifyRider(o,riderId,title,body){notify('rider',riderId,title,body,o&&
 function orderBrief(o){return '#'+o.id+' • '+(o.restaurantName||'')+' • মোট ৳'+o.total+' • '+(payMethod(o)==='online'?'✅ Paid (অনলাইন)':'💵 Cash Collect ৳'+o.total)}
 function notifyStatus(o){
  const st=o.status;
- if(st==='accepted')notifyCustomer(o,'✅ অর্ডার গ্রহণ করা হয়েছে',orderBrief(o)+' — রেস্টুরেন্ট আপনার অর্ডার গ্রহণ করেছে।');
- else if(st==='preparing')notifyCustomer(o,'👨‍🍳 খাবার তৈরি হচ্ছে',orderBrief(o)+' — আপনার খাবার তৈরি হচ্ছে।');
- else if(st==='ready'){notifyCustomer(o,'🍽️ খাবার তৈরি',orderBrief(o)+(o.fulfillment==='pickup'?' — খাবার তৈরি, রেস্টুরেন্ট থেকে সংগ্রহ করুন।':' — খাবার তৈরি, রাইডারের অপেক্ষায়।'));if(o.fulfillment!=='pickup')dispatchOrder(o)}
+ if(st==='accepted'){notifyCustomer(o,'✅ অর্ডার গ্রহণ করা হয়েছে',orderBrief(o)+' — রেস্টুরেন্ট আপনার অর্ডার গ্রহণ করেছে।');if(o.fulfillment!=='pickup'&&!o.riderId)dispatchOrder(o)}
+ else if(st==='preparing'){notifyCustomer(o,'👨‍🍳 খাবার তৈরি হচ্ছে',orderBrief(o)+' — আপনার খাবার তৈরি হচ্ছে।');if(o.fulfillment!=='pickup'&&!o.riderId)dispatchOrder(o)}
+ else if(st==='ready'){notifyCustomer(o,'🍽️ খাবার তৈরি',orderBrief(o)+(o.fulfillment==='pickup'?' — খাবার তৈরি, রেস্টুরেন্ট থেকে সংগ্রহ করুন।':o.riderId?' — খাবার তৈরি, রাইডার পিকআপ করবেন।':' — খাবার তৈরি, রাইডারের অপেক্ষায়।'));if(o.fulfillment!=='pickup'){if(o.riderId){o.status='rider_assigned';o.history.push({status:'rider_assigned',at:new Date().toISOString()});notifyRider(o,o.riderId,'🍽️ খাবার তৈরি — পিকআপ করুন',orderBrief(o))}else dispatchOrder(o)}}
  else if(st==='rider_assigned'){notifyCustomer(o,'🛵 রাইডার নিয়োগ হয়েছে',orderBrief(o)+' — '+(o.riderName||'রাইডার')+' আপনার অর্ডার নিচ্ছেন।');
    notifyVendor(o,'🛵 রাইডার নিয়োগ হয়েছে',orderBrief(o)+' — '+(o.riderName||'রাইডার'));
    if(o.riderId)notifyRider(o,o.riderId,'🛵 ডেলিভারি আপনার জন্য',orderBrief(o))}
@@ -315,37 +316,49 @@ function riderChargeCalc(o,riderId){
  const base=(data.settings&&data.settings.riderBaseFee)||30,perKm=(data.settings&&data.settings.riderPerKm)||10;
  const totalKm=toRest+toCust;
  return{charge:Math.round(base+perKm*totalKm),km:{toRestaurant:+toRest.toFixed(2),toCustomer:+toCust.toFixed(2),total:+totalKm.toFixed(2)},base,perKm}}
-function dispatchCandidates(o){
+function dispatchEligible(o,includeTried){
+ o.offerTried=o.offerTried||[];
+ // DF-DISPATCH-FIX: জোন মিল পছন্দ, কিন্তু জোন না মিললেও ফ্রি Online রাইডারকে fallback অফার
+ // (টেস্ট/ব্যবসার অর্ডার কখনো নীরবে আটকে থাকবে না)। ব্যস্ত রাইডার সবসময় বাদ।
+ return data.riders.filter(x=>x.active&&!x.blocked&&x.online!==false&&(includeTried||!o.offerTried.includes(x.id))&&!riderBusy(x.id,o.id))}
+function dispatchCandidates(o,includeTried){
  const r=data.restaurants.find(x=>x.id===o.restaurantId);
  const restLat=r&&r.lat!=null?r.lat:21.3161654,restLng=r&&r.lng!=null?r.lng:39.2474133;
- o.offerTried=o.offerTried||[];
- // DF-ONE-ORDER: চলমান ডেলিভারি থাকা রাইডারকে বাদ দিয়ে পরের কাছের রাইডার
- return data.riders.filter(x=>x.active&&!x.blocked&&x.online!==false&&(!x.zoneId||!o.zoneId||x.zoneId===o.zoneId)&&!o.offerTried.includes(x.id)&&!riderBusy(x.id,o.id))
+ return dispatchEligible(o,includeTried)
   .map(x=>{const loc=(data.riderLocations||{})[x.id];
-    return{x,d:loc?distKm(loc.lat,loc.lng,restLat,restLng):999}}).sort((a,b)=>a.d-b.d)}
+    const zoneMatch=(!x.zoneId||!o.zoneId||x.zoneId===o.zoneId)?0:1;
+    return{x,zoneMatch,d:loc?distKm(loc.lat,loc.lng,restLat,restLng):999}})
+  .sort((a,b)=>a.zoneMatch-b.zoneMatch||a.d-b.d)}
 function dispatchOrder(o){
- if(o.status!=='ready'||o.riderId||o.fulfillment==='pickup')return;
- const cands=dispatchCandidates(o);
+ if(!DISPATCH_STATUSES.includes(o.status)||o.riderId||o.fulfillment==='pickup')return false;
+ let cands=dispatchCandidates(o,false);
+ if(!cands.length&&dispatchEligible(o,true).length&&o.offerRetryAt&&Date.now()>=o.offerRetryAt){
+   // সবাইকে একবার অফার হয়ে গেছে — cooldown শেষে আবার নতুন করে অফার চক্র
+   o.offerTried=[];cands=dispatchCandidates(o,false)}
  if(!cands.length){o.offerRiderId=null;o.offerExpiresAt=null;o.pool=true;
-   notifyAdmin(o,'⚠️ কোনো রাইডার অর্ডার নেয়নি',orderBrief(o)+' — অর্ডার পুলে আছে, রাইডার দরকার।');return}
+   if(dispatchEligible(o,true).length&&!o.offerRetryAt)o.offerRetryAt=Date.now()+60000;
+   if(!o.poolAlerted){o.poolAlerted=true;notifyAdmin(o,'⚠️ কোনো রাইডার অর্ডার নেয়নি',orderBrief(o)+' — অর্ডার পুলে আছে, রাইডার দরকার। রাইডার Online হলেই আবার অফার যাবে।')}
+   return false}
  const pick=cands[0].x;const cc=riderChargeCalc(o,pick.id);
- o.offerRiderId=pick.id;o.offerExpiresAt=Date.now()+30000;o.pool=false;
+ o.offerRiderId=pick.id;o.offerExpiresAt=Date.now()+30000;o.pool=false;o.poolAlerted=false;o.offerRetryAt=null;
  o.riderCharge=cc.charge;o.chargeKm=cc.km;
- notifyRider(o,pick.id,'🛵 নতুন ডেলিভারি অফার — ৩০ সেকেন্ড!',orderBrief(o)+' • আপনার চার্জ ৳'+cc.charge+' ('+cc.km.total+' km) — অ্যাপ খুলে গ্রহণ করুন।')}
+ notifyRider(o,pick.id,'🛵 নতুন ডেলিভারি অফার — ৩০ সেকেন্ড!',orderBrief(o)+' • আপনার চার্জ ৳'+cc.charge+' ('+cc.km.total+' km) — অ্যাপ খুলে গ্রহণ করুন।');
+ return true}
 function processDispatch(){
+ // DF-DISPATCH-FIX: periodic re-offer — rider orders poll / Online হওয়া / location
+ // ping / vendor poll থেকে ডাকা হয়; accepted/preparing/ready unassigned অর্ডার
+ // কখনো আটকে থাকে না।
  let changed=false;
  for(const o of data.orders){
-  if(o.status==='ready'&&!o.riderId&&o.fulfillment!=='pickup'){
-   if(o.offerRiderId&&riderBusy(o.offerRiderId,o.id)){
-     // DF-ONE-ORDER: অফার পাওয়া রাইডার অন্য ডেলিভারিতে ব্যস্ত — অফার তুলে পরের রাইডারকে দাও (decline হিসেবে ধরা হবে না)
+  if(DISPATCH_STATUSES.includes(o.status)&&!o.riderId&&o.fulfillment!=='pickup'){
+   const offerRider=o.offerRiderId?data.riders.find(x=>x.id===o.offerRiderId):null;
+   if(o.offerRiderId&&(!offerRider||offerRider.online===false||offerRider.blocked||offerRider.active===false||riderBusy(o.offerRiderId,o.id))){
      o.offerRiderId=null;o.offerExpiresAt=null;dispatchOrder(o);changed=true}
-   else if(!o.offerRiderId&&!o.pool){dispatchOrder(o);changed=true}
    else if(o.offerRiderId&&o.offerExpiresAt&&Date.now()>o.offerExpiresAt){
      o.offerTried=o.offerTried||[];if(!o.offerTried.includes(o.offerRiderId))o.offerTried.push(o.offerRiderId);
      o.offerRiderId=null;o.offerExpiresAt=null;dispatchOrder(o);changed=true}
-   else if(o.pool&&dispatchCandidates(o).length){
-     // DF-ONE-ORDER: পুলের অর্ডার — কোনো রাইডার ডেলিভারি শেষ করে ফ্রি হলেই আবার অফার যাবে
-     dispatchOrder(o);changed=true}}}
+   else if(!o.offerRiderId){
+     const before=o.pool;if(dispatchOrder(o)||o.pool!==before)changed=true}}}
  return changed}
 function notifMatcher(req,guestPhone){
  const sess=auth(req);
@@ -965,7 +978,7 @@ const handler=async(req,res)=>{
   // vendor
   if(p.startsWith('/api/vendor/')){const s=auth(req);if(!s||s.role!=='vendor')return send(res,401,{ok:false,message:'লগইন করুন'});
     const r=data.restaurants.find(x=>x.id===s.id);
-    if(p==='/api/vendor/orders'){const mine=data.orders.filter(o=>o.restaurantId===s.id);const now=Date.now();
+    if(p==='/api/vendor/orders'){if(processDispatch())await save();const mine=data.orders.filter(o=>o.restaurantId===s.id);const now=Date.now();
       const stat=days=>{const list=mine.filter(o=>o.status==='delivered'&&now-new Date(o.createdAt).getTime()<=days*86400000);
         return{orders:list.length,sales:list.reduce((a,o)=>a+(o.subtotal||0),0),cashSales:list.filter(o=>payMethod(o)==='cash').reduce((a,o)=>a+(o.total||0),0),paidSales:list.filter(o=>payMethod(o)==='online').reduce((a,o)=>a+(o.total||0),0)}};
       return send(res,200,{orders:mine.map(o=>pubOrder(o)),restaurant:pubRest(r,true),stats:{day:stat(1),week:stat(7),month:stat(30)}})}
@@ -990,20 +1003,20 @@ const handler=async(req,res)=>{
       if(!orderId){const act=data.orders.find(x=>x.riderId===s.id&&['rider_assigned','delivering'].includes(x.status));orderId=act?act.id:null}
       data.riderLocations=data.riderLocations||{};
       const loc={riderId:s.id,riderName:s.name,lat,lng,orderId,updatedAt:new Date().toISOString()};
-      data.riderLocations[s.id]=loc;await save();
+      data.riderLocations[s.id]=loc;processDispatch();await save();
       return send(res,200,{ok:true,location:loc,message:'লাইভ লোকেশন পাঠানো হয়েছে 📍'})}
     if(p==='/api/rider/status'&&req.method==='POST'){const b=await body(req);const me=data.riders.find(x=>x.id===s.id);
       if(!me)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});
-      if(!b.online&&data.orders.some(o=>o.riderId===s.id&&['rider_assigned','delivering'].includes(o.status)))
+      if(!b.online&&riderBusy(s.id))
         return send(res,409,{ok:false,code:'ACTIVE_ORDER',message:'রানিং অর্ডার ডেলিভারি শেষ না করে Offline হওয়া যাবে না'});
-      me.online=!!b.online;await save();return send(res,200,{ok:true,online:me.online,message:me.online?'আপনি এখন Online — নতুন অর্ডার পাবেন':'আপনি এখন Offline — নতুন অর্ডার আসবে না'})}
+      me.online=!!b.online;if(me.online)processDispatch();await save();return send(res,200,{ok:true,online:me.online,message:me.online?'আপনি এখন Online — নতুন অর্ডার পাবেন':'আপনি এখন Offline — নতুন অর্ডার আসবে না'})}
     if(p==='/api/rider/sessions'&&req.method==='POST'){const b=await body(req);const me=data.riders.find(x=>x.id===s.id);
       if(!me)return send(res,404,{ok:false,message:'রাইডার পাওয়া যায়নি'});
       me.sessions=(Array.isArray(b.sessions)?b.sessions:[]).slice(0,21).map(x=>({day:String(x.day||'').slice(0,20),slot:String(x.slot||'').slice(0,30)}));
       await save();return send(res,200,{ok:true,sessions:me.sessions,message:'সেশন সেভ হয়েছে ✅'})}
     if(p==='/api/rider/orders'){const today=new Date().toDateString();
       const me=data.riders.find(x=>x.id===s.id)||{};const online=me.online!==false;
-      if(processDispatch())await save();const avail=(online&&!riderBusy(s.id))?data.orders.filter(o=>o.status==='ready'&&!o.riderId&&o.fulfillment!=='pickup'&&(!me.zoneId||!o.zoneId||me.zoneId===o.zoneId)&&(o.offerRiderId===s.id||o.pool)).map(o=>pubOrder(o,{role:'rider',id:s.id})):[];
+      if(processDispatch())await save();const avail=(online&&!riderBusy(s.id))?data.orders.filter(o=>DISPATCH_STATUSES.includes(o.status)&&!o.riderId&&o.fulfillment!=='pickup'&&o.offerRiderId===s.id).map(o=>pubOrder(o,{role:'rider',id:s.id})):[];
       const mineRaw=data.orders.filter(o=>o.riderId===s.id);
       const earn=mineRaw.filter(o=>o.status==='delivered'&&new Date(o.createdAt).toDateString()===today).reduce((a,o)=>a+(o.riderCharge||o.deliveryFee||0),0);
       const now=Date.now();const del=mineRaw.filter(o=>o.status==='delivered');
@@ -1032,7 +1045,7 @@ const handler=async(req,res)=>{
         if(activeRiderOrder(s.id,o.id))return send(res,409,{ok:false,message:'আপনার একটি ডেলিভারি চলছে। আগে এই অর্ডারটি ডেলিভারি করুন, তারপর নতুন অর্ডার নিতে পারবেন।'});
         processDispatch();
         if(o.offerRiderId&&o.offerRiderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার এখন অন্য রাইডারের কাছে অফার করা হয়েছে'});
-        const me2=data.riders.find(x=>x.id===s.id);if(me2&&me2.zoneId&&o.zoneId&&me2.zoneId!==o.zoneId)return send(res,403,{ok:false,message:'এই অর্ডার আপনার জোনের নয়। এডমিন আপনার আইডিতে অন্য জোন সিলেক্ট করেছেন।'});if(me2&&me2.online===false)return send(res,403,{ok:false,message:'আপনি Offline আছেন। Online হয়ে অর্ডার নিন।'});if(o.status!=='ready'&&o.status!=='rider_assigned')return send(res,400,{ok:false,message:'অর্ডার এখনো তৈরি হয়নি'});if(o.riderId&&o.riderId!==s.id)return send(res,400,{ok:false,message:'অন্য রাইডার নিয়েছে'});o.riderId=s.id;o.riderName=s.name;o.status='rider_assigned';const cc=riderChargeCalc(o,s.id);o.riderCharge=cc.charge;o.chargeKm=cc.km;o.offerRiderId=null;o.offerExpiresAt=null;processDispatch()}
+        const me2=data.riders.find(x=>x.id===s.id);if(me2&&me2.online===false)return send(res,403,{ok:false,message:'আপনি Offline আছেন। Online হয়ে অর্ডার নিন।'});if(!DISPATCH_STATUSES.includes(o.status)&&o.status!=='rider_assigned')return send(res,400,{ok:false,message:'অর্ডার এখনো গ্রহণ করা হয়নি'});if(o.riderId&&o.riderId!==s.id)return send(res,400,{ok:false,message:'অন্য রাইডার নিয়েছে'});o.riderId=s.id;o.riderName=s.name;if(o.status==='ready')o.status='rider_assigned';o.pool=false;o.poolAlerted=false;o.offerTried=[];o.offerRetryAt=null;const cc=riderChargeCalc(o,s.id);o.riderCharge=cc.charge;o.chargeKm=cc.km;o.offerRiderId=null;o.offerExpiresAt=null;processDispatch()}
       if(m[2]==='pickup'){if(o.status!=='rider_assigned')return send(res,400,{ok:false,message:'আগে ডেলিভারি নিন'});if(o.riderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার আপনার নয়'});o.status='delivering'}
       if(m[2]==='delivered'){if(o.status!=='delivering')return send(res,400,{ok:false,message:'আগে পিকআপ করুন'});if(o.riderId!==s.id)return send(res,403,{ok:false,message:'এই অর্ডার আপনার নয়'});o.status='delivered';processDispatch()}
       o.history.push({status:o.status,at:new Date().toISOString()});notifyStatus(o);await save();return send(res,200,{ok:true,order:pubOrder(o,{role:'rider',id:s.id})})}
